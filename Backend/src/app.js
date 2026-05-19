@@ -5,6 +5,7 @@ import morgan from "morgan";
 
 import authRoutes from "./routes/auth.routes.js";
 import expenseRoutes from "./routes/expense.routes.js";
+import smsRoutes from "./routes/sms.routes.js";
 import { errorHandler } from "./middleware/error.middleware.js";
 import userRoutes from "./routes/user.routes.js";
 
@@ -23,6 +24,7 @@ app.get("/api/health", (req, res) => {
 
 app.use("/api/auth", authRoutes);
 app.use("/api/expenses", expenseRoutes);
+app.use("/api/sms", smsRoutes);
 app.use("/api/user", userRoutes);
 
 app.use(errorHandler);

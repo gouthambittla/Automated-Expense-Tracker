@@ -22,6 +22,7 @@ export default function RootNavigator() {
     const { user, loading, token } = useAuth();
     const theme = useTheme();
     const setUser = useSetUser();
+    console.log(token)
 
     useEffect(() => {
         const loadUser = async () => {
