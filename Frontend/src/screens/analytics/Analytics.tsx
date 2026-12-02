@@ -2,6 +2,7 @@ import { CustomHeader } from '@/src/header/CustomHeader'
 import CustomCard from '@/src/styleComponents/CustomCard'
 import PillSegment from '@/src/styleComponents/PillSegment'
 import SpendingBreakdownChart from './components/SpendingBreakdownChart'
+import { isSpendingEntry } from '@/src/utils/spending'
 import React from 'react'
 import { StyleSheet, Text, View, ScrollView } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
@@ -36,6 +37,10 @@ const Analytics = () => {
     const filteredExpenses = React.useMemo(() => {
         const now = dayjs()
         return allExpenses.filter((expense: any) => {
+            if (!isSpendingEntry(expense)) {
+                return false
+            }
+
             const expenseDateValue = getExpenseDate(expense)
 
             if (!expenseDateValue) {

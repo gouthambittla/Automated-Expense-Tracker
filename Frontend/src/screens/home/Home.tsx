@@ -6,6 +6,7 @@ import SpendingCard from './components/SpendingCard';
 import RecentTransactions from './components/RecentTransactions';
 import { useAuth } from '@/src/context/AuthContext';
 import { getExpensesRequest } from '@/src/services/expenseAPI';
+import { isSpendingEntry } from '@/src/utils/spending';
 import { useExpenses, useSetExpenses, useGetUser } from '@/src/store/useStore';
 import WeeklyTrendChart from './components/WeeklyTrendChart';
 import { pickIconName } from '@/src/utils/CategoryIcon';
@@ -31,6 +32,7 @@ const Home = () => {
         const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1);
 
         const monthSum = transactions.reduce((acc: number, t: any) => {
+            if (!isSpendingEntry(t)) return acc;
             const d = t?.date ? new Date(t.date) : null;
             if (!d || isNaN(d.getTime())) return acc;
             if (d >= monthStart && d < monthEnd) return acc + Number(t.amount || 0);
@@ -40,6 +42,7 @@ const Home = () => {
         const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
         const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
         const todaySum = transactions.reduce((acc: number, t: any) => {
+            if (!isSpendingEntry(t)) return acc;
             const d = t?.date ? new Date(t.date) : null;
             if (!d || isNaN(d.getTime())) return acc;
             if (d >= todayStart && d < tomorrow) return acc + Number(t.amount || 0);
