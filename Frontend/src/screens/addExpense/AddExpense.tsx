@@ -17,7 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@/src/context/AuthContext';
 import { createExpenseRequest, getExpensesRequest } from '@/src/services/expenseAPI';
 import { useAddExpense, useSetExpenses } from '@/src/store/useStore';
-import { pickIconName } from '@/src/utils/CategoryIcon';
+import { mapExpenseToStoreItem } from '@/src/utils/mapExpense';
 
 const categories = ['Food', 'Transport', 'Shopping', 'Bills', 'Entertainment', 'Other'];
 
@@ -27,17 +27,6 @@ const formatDate = (date: Date) => {
     const year = date.getFullYear();
     return `${day}-${month}-${year}`;
 };
-
-const mapExpenseToStoreItem = (expense: any, fallbackIndex = 0, tertiaryContainer?: string) => ({
-    id: expense.id ?? fallbackIndex,
-    name: expense.title || expense.category || expense.paid_to || expense.payment_for || 'Expense',
-    category: expense.category || expense.payment_for || '',
-    amount: expense.amount ?? expense.value ?? 0,
-    date: expense.payment_date || expense.paymentDate || expense.created_at,
-    icon: pickIconName(expense.category, expense.entry_type),
-    entryType: expense.entry_type,
-    iconBgColor: tertiaryContainer,
-});
 
 const AddExpense = () => {
     const theme = useTheme();

@@ -1,7 +1,7 @@
 import { Slice } from '../createStore';
 
 
-type ExpenseSlice = {
+export type ExpenseSlice = {
     expenses: any[];
     setExpenses: (items: any[]) => void;
     addExpense: (item: any) => void;

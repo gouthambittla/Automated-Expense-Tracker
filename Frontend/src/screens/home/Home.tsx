@@ -9,7 +9,7 @@ import { getExpensesRequest } from '@/src/services/expenseAPI';
 import { isSpendingEntry } from '@/src/utils/spending';
 import { useExpenses, useSetExpenses, useGetUser } from '@/src/store/useStore';
 import WeeklyTrendChart from './components/WeeklyTrendChart';
-import { pickIconName } from '@/src/utils/CategoryIcon';
+import { mapExpenseToStoreItem } from '@/src/utils/mapExpense';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 
 const Home = () => {
@@ -71,16 +71,9 @@ const Home = () => {
                 const data = await getExpensesRequest(token);
                 const expenses = data.expenses || [];
 
-                const mapped = expenses.map((e: any, idx: number) => ({
-                    id: e.id ?? idx,
-                    name: e.title || e.category || e.paid_to || e.payment_for || 'Expense',
-                    category: e.category || e.payment_for || '',
-                    amount: e.amount ?? e.value ?? 0,
-                    date: e.payment_date || e.paymentDate || e.created_at,
-                    icon: pickIconName(e.category, e.entry_type),
-                    entryType: e.entry_type,
-                    iconBgColor: theme.colors.tertiaryContainer,
-                }));
+                const mapped = expenses.map((e: any, idx: number) =>
+                    mapExpenseToStoreItem(e, idx, theme.colors.tertiaryContainer),
+                );
 
                 // dedupe by id to avoid duplicates
                 const byId = new Map<string, any>();

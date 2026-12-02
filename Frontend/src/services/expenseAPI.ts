@@ -58,3 +58,56 @@ export const getExpensesRequest = async (token: string) => {
 
     return data;
 };
+
+const authHeaders = (token: string) => ({
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${token}`,
+});
+
+const readJson = async (response: Response) => {
+    try {
+        return await response.json();
+    } catch {
+        return null;
+    }
+};
+
+/**
+ * POST for an SMS-captured expense. Returns the status instead of throwing on an HTTP
+ * error, so the caller can tell 401 from 400 from 5xx. Throws only on a network error.
+ */
+export const postCapturedExpenseRequest = async (
+    token: string,
+    payload: CreateExpensePayload & { sourceRef: string }
+): Promise<{ status: number; data: any }> => {
+    const response = await fetch(`${API_BASE_URL}/api/expenses`, {
+        method: 'POST',
+        headers: authHeaders(token),
+        body: JSON.stringify(payload),
+    });
+    return { status: response.status, data: await readJson(response) };
+};
+
+export const updateExpenseRequest = async (token: string, id: string, patch: Record<string, unknown>) => {
+    const response = await fetch(`${API_BASE_URL}/api/expenses/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: authHeaders(token),
+        body: JSON.stringify(patch),
+    });
+    const data = await readJson(response);
+    if (!response.ok) {
+        throw new Error(data?.message || 'Failed to update expense');
+    }
+    return data;
+};
+
+export const deleteExpenseRequest = async (token: string, id: string): Promise<void> => {
+    const response = await fetch(`${API_BASE_URL}/api/expenses/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: authHeaders(token),
+    });
+    if (!response.ok) {
+        const data = await readJson(response);
+        throw new Error(data?.message || 'Failed to delete expense');
+    }
+};
