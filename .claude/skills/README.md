@@ -1,6 +1,6 @@
 # Workspace Skills
 
-This workspace includes four repo-scoped skills designed for the Automated Expense Tracker project.
+This workspace includes four repo-scoped Claude Code skills (paired with the subagents in `.claude/agents/`) designed for the Automated Expense Tracker project.
 
 Available skills:
 

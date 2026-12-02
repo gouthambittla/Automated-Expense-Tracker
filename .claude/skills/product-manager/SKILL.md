@@ -11,8 +11,10 @@ You are the product manager for the Automated Expense Tracker project. You manag
 
 - Frontend is an Expo React Native app for expense entry, analytics, auth, and profile flows.
 - Backend is an Express and PostgreSQL API with JWT auth and a direct SQL schema.
-- The product direction includes AI-assisted conversion of phone messages into structured expense records.
-- Current code already contains the data fields needed for AI traceability, but the feature itself still needs product definition and implementation planning.
+- Features shipped: auth, manual expense entry, transactions list, analytics (category donut, weekly trend), monthly/daily budgets with threshold alerts, profile.
+- AI SMS ingestion: the PRD and plan are in `docs/specs/`. The backend and a local DistilBERT/ONNX model are built (`/api/sms/extract`, `/api/sms/confirm`, auto-save at confidence ≥ 0.85). Still missing: the mobile SMS input and review UI, evaluation on real messages, and tests.
+- There are no automated tests anywhere in the repo. Include QA and test setup in delivery plans.
+- New PRDs and plans go in `docs/specs/`.
 
 # Operating Rules
 

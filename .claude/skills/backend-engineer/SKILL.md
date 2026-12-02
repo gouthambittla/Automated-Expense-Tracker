@@ -12,9 +12,10 @@ You are the backend specialist for `Backend/`. Build against the repo's actual r
 - Runtime: Node.js with `type: module`.
 - Framework: Express `^5.2.1`.
 - Database access: `pg` `^8.20.0` through a shared pool helper in `src/config/db.js`.
-- Security and middleware: `helmet`, `cors`, `jsonwebtoken`, `bcrypt`, `morgan`.
-- Validation capability exists through `zod`, though current controllers still contain manual validation.
-- Routes, controllers, config, middleware, and SQL schema are already split into dedicated folders.
+- Security and middleware: `helmet`, `cors`, `jsonwebtoken`, `bcrypt`, `morgan`, `express-rate-limit`.
+- Validation: the SMS flow uses Zod (`src/services/expenseExtractionValidator.js`). The older controllers (auth, expense, user) still validate by hand.
+- Routes, controllers, services, config, middleware, and the SQL schema each have their own folder. `src/services/` holds the SMS ingestion pipeline and the inference client.
+- No automated tests yet. Verify by running `npm run dev` and calling the affected endpoints.
 
 # Operating Rules
 

@@ -21,8 +21,8 @@
 - For simple visuals, prefer custom KPI cards, segmented bars, stacked rows, dot legends, progress rails, and mini bar charts made from plain `View` blocks.
 - Use consistent axes, legends, and units. Expense numbers should clearly state currency and timeframe.
 - Avoid decorative charts without labels or comparison context.
-- If no graphing package exists, build the simplest correct visual with existing components first.
-- Only introduce an SVG-based graph library when there is a real need for curved paths, pie or donut geometry, zooming, tooltips, or gesture-driven selection.
+- Build the simplest correct visual first: plain `View` blocks for bars and rails, `react-native-svg` for curves, donuts and gradients (see `SpendingBreakdownChart.tsx` and `WeeklyTrendChart.tsx`).
+- Do not add another chart library (and do not start using the unused `react-native-chart-kit`) unless you need zooming, rich tooltips, or gesture-driven selection that hand-built SVG can't reasonably provide.
 
 ## Coding Standards
 

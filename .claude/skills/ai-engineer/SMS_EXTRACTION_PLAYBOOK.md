@@ -10,7 +10,7 @@ Convert raw phone messages into a normalized expense structure that can either b
 
 1. Ingest the raw message and attach source metadata such as sender, timestamp, device source, or import batch ID.
 2. Normalize text: trim whitespace, standardize currency symbols, expand common abbreviations when safe, and preserve the original text separately.
-3. Run extraction using a structured prompt or model interface that targets the expense payload shape.
+3. Run extraction through the local DistilBERT/ONNX inference server (`POST /extract`), which returns classification, entities and confidence.
 4. Validate the result with a strict schema.
 5. Apply deterministic post-processing for dates, amounts, merchant names, payment methods, and category normalization.
 6. Decide whether to auto-save or require review based on confidence and validation certainty.
@@ -27,4 +27,5 @@ Convert raw phone messages into a normalized expense structure that can either b
 
 - Require review when amount is missing, merchant or person name is ambiguous, currency is unclear, or multiple transactions appear in one message.
 - Surface both the raw text and the extracted fields in the review UI.
-- Track approval edits so future prompts or rules can improve.
+- Track approval edits. Corrected records are the best source of real training and evaluation data.
+- The review UI is not built yet in `Frontend/`. `POST /api/sms/confirm` is the backend endpoint it should call.
