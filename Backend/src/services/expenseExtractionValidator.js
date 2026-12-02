@@ -27,7 +27,7 @@ const ExtractionSchema = z.object({
   }),
 
   amount: z
-    .number({ required_error: "amount is required" })
+    .number({ error: "amount is required" })
     .nonnegative("amount must be >= 0")
     .max(99_999_999.99, "amount exceeds maximum allowed value"),
 
@@ -62,9 +62,9 @@ const ExtractionSchema = z.object({
     .max(1)
     .refine((v) => v !== undefined, { message: "aiConfidence is required" }),
 
-  aiRawJson: z.record(z.unknown()).nullable().optional(),
+  aiRawJson: z.record(z.string(), z.unknown()).nullable().optional(),
 
-  metadata: z.record(z.unknown()).nullable().optional(),
+  metadata: z.record(z.string(), z.unknown()).nullable().optional(),
 
   isUserVerified: z.boolean().default(false),
 });
@@ -77,7 +77,7 @@ const ExtractionSchema = z.object({
  */
 export function validateExtraction(payload) {
   // JSON round-trip strips non-plain values (class instances, undefined fields)
-  // that can crash Zod v4 internals
+  // so the schema only ever sees what will be stored as JSON
   let sanitized;
   try {
     sanitized = JSON.parse(JSON.stringify(payload ?? {}));
@@ -100,7 +100,7 @@ export function validateExtraction(payload) {
     const result = ExtractionSchema.safeParse(sanitized);
 
     if (!result.success) {
-      const errors = result.error.errors.map(
+      const errors = result.error.issues.map(
         (e) => `${e.path.join(".") || "root"}: ${e.message}`,
       );
       return { valid: false, errors, data: null };

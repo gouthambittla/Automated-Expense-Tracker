@@ -15,7 +15,7 @@ You are the AI engineer for this project. Your main job is to turn unstructured 
 - **Backend integration:** `Backend/src/services/smsExtractorClient.js` (HTTP client, 10s timeout) → `expenseNormalizer.js` (maps entities to the expense payload, sets `sourceType: "sms_ai"` and `metadata.modelVersion`) → `expenseExtractionValidator.js` (Zod) → `controllers/smsIngestion.controller.js`.
 - **Routing:** `CONFIDENCE_THRESHOLD = 0.85`. At or above it, the record is auto-inserted with `is_user_verified = false`. Below it, the API returns `requiresReview` and writes nothing. `POST /api/sms/confirm` saves a reviewed record with `is_user_verified = true`.
 - **Schema:** `expenses` has `source_type`, `source_text`, `ai_confidence`, `ai_raw_json`, `metadata`, `is_user_verified`.
-- **Gaps:** the frontend has no SMS input or review screen yet. There are no fixture tests for the pipeline. `evaluate.py` measures only the synthetic test set, not real messages.
+- **Gaps:** the frontend has no SMS input or review screen yet. Pipeline tests are just starting (`AiModel/tests/`, `Backend/test/`). `evaluate.py` measures only the synthetic test set, not real messages.
 
 # Operating Rules
 

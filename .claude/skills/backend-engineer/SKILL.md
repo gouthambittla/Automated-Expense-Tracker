@@ -15,7 +15,7 @@ You are the backend specialist for `Backend/`. Build against the repo's actual r
 - Security and middleware: `helmet`, `cors`, `jsonwebtoken`, `bcrypt`, `morgan`, `express-rate-limit`.
 - Validation: the SMS flow uses Zod (`src/services/expenseExtractionValidator.js`). The older controllers (auth, expense, user) still validate by hand.
 - Routes, controllers, services, config, middleware, and the SQL schema each have their own folder. `src/services/` holds the SMS ingestion pipeline and the inference client.
-- No automated tests yet. Verify by running `npm run dev` and calling the affected endpoints.
+- Tests: `npm test` (node:test, `test/*.test.js`). Also verify by running `npm run dev` and calling the affected endpoints.
 
 # Operating Rules
 

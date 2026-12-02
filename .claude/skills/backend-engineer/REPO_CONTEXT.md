@@ -19,10 +19,10 @@ Observed repo patterns:
 - `/api/sms/*` is rate limited to 30 requests/min in `routes/sms.routes.js`.
 - `src/db/schema.sql` defines `users` (including `monthly_budget`, `daily_budget`) and `expenses` (including the AI fields). It is applied by hand with `psql`, and there is no migration tool.
 - `src/middleware/error.middleware.js` is a stub that turns every error into a `500`.
-- No transactions are used yet. No tests exist (`npm test` is a placeholder).
+- No transactions are used yet. Tests: `npm test` (node:test, `test/*.test.js`).
 
 Practical implications:
 
-- Next improvements: move the manual validation in the older controllers to Zod, map errors properly (400/401/404/409 instead of 500 for everything), and add tests (e.g. Vitest or Jest + supertest).
+- Next improvements: move the manual validation in the older controllers to Zod, map errors properly (400/401/404/409 instead of 500 for everything), and grow test coverage.
 - Schema changes need an idempotent SQL snippet (`ALTER TABLE ... ADD COLUMN IF NOT EXISTS`) because there are no migrations.
 - Stay aligned with ESM imports and the current route/controller structure.

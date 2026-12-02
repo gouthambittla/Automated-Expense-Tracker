@@ -53,7 +53,10 @@ Request flow: app → Express API → PostgreSQL, plus Express → FastAPI infer
 
 ## Verification
 
-- No automated tests exist yet. `Backend`'s `npm test` is a placeholder that fails.
+- Backend tests: `cd Backend && npm test` (Node's built-in `node:test`, files in `Backend/test/*.test.js`, no extra dependency).
+- AiModel tests: `cd AiModel && python -m pytest` (install with `pip install -r requirements-dev.txt`; tests in `AiModel/tests/`, which can import `serve/`, `data/`, `training/` modules directly).
+- Fix bugs test-first: write a failing test that reproduces the bug, then fix.
+- Frontend has no tests yet.
 - Frontend: `cd Frontend && npm run lint` (expo lint), plus `npx tsc --noEmit` for type checks.
 - Backend: start it with `npm run dev`, then hit `GET /api/health` and the affected endpoints.
 - AI: `curl -X POST http://127.0.0.1:8001/extract -H "Content-Type: application/json" -d '{"text":"..."}'`; run `python training/evaluate.py` after changing the model.
