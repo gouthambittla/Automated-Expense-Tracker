@@ -8,8 +8,12 @@ import SignupScreen from '@/src/screens/signup/SignupScreen';
 import { useAuth } from '@/src/context/AuthContext';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import React, { useEffect } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
+import { isSmsListenerAvailable } from '@/modules/sms-listener';
+import SmsSetup from '@/src/screens/smsSetup/SmsSetup';
+import { SETUP_DONE_KEY } from '@/src/sms/catchUp';
 import { useTheme } from 'react-native-paper';
 import { LayoutWrapper } from './LayoutWrapper';
 import TabNavigator from './TabNavigator';
@@ -22,6 +26,8 @@ export default function RootNavigator() {
     const { user, loading, token } = useAuth();
     const theme = useTheme();
     const setUser = useSetUser();
+    // null = still checking whether the one-time SMS setup should show.
+    const [needsSmsSetup, setNeedsSmsSetup] = useState<boolean | null>(null);
     console.log(token)
 
     useEffect(() => {
@@ -39,7 +45,21 @@ export default function RootNavigator() {
         loadUser();
     }, [token, setUser]);
 
-    if (loading) {
+    useEffect(() => {
+        if (!user) {
+            setNeedsSmsSetup(null);
+            return;
+        }
+        if (Platform.OS !== 'android' || !isSmsListenerAvailable()) {
+            setNeedsSmsSetup(false);
+            return;
+        }
+        AsyncStorage.getItem(SETUP_DONE_KEY)
+            .then((done) => setNeedsSmsSetup(done === null))
+            .catch(() => setNeedsSmsSetup(false));
+    }, [user]);
+
+    if (loading || (user && needsSmsSetup === null)) {
         return (
             <LayoutWrapper>
                 <View style={styles.loader}>
@@ -55,6 +75,11 @@ export default function RootNavigator() {
                 <Stack.Navigator screenOptions={{ headerShown: false }}>
                     {user ? (
                         <>
+                            {needsSmsSetup && (
+                                <Stack.Screen name='SmsSetup'>
+                                    {() => <SmsSetup onDone={() => setNeedsSmsSetup(false)} />}
+                                </Stack.Screen>
+                            )}
                             <Stack.Screen
                                 name='Tab'
                                 component={TabNavigator}

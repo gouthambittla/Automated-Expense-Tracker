@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 import { loginRequest, signupRequest } from '../services/authApi';
+import { resetSmsCapture } from '../sms/catchUp';
 
 type User = {
     id?: number;
@@ -81,6 +82,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
         await AsyncStorage.removeItem(TOKEN_KEY);
         await AsyncStorage.removeItem(USER_KEY);
+        // Captured SMS belong to this account: never let the next login sync them.
+        await resetSmsCapture();
     };
 
     const value = useMemo(
