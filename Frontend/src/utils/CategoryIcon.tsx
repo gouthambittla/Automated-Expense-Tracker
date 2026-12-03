@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import { Icon, useTheme } from 'react-native-paper';
+import { categoryColorsFor } from '@/src/theme/categoryColors';
 
 // Keyword-based category → MaterialCommunityIcons mapping.
 const CATEGORY_KEYWORDS: { keywords: string[]; icon: string }[] = [
@@ -43,10 +44,14 @@ type Props = {
 const CategoryIcon: React.FC<Props> = ({ category, entryType, merchant, size = 24, bgColor, color }) => {
     const theme = useTheme();
     const pick = pickIconName(category, entryType, merchant);
+    const palette = categoryColorsFor(category, entryType, merchant);
+    // Dark mode: a translucent wash of the category colour, with the full colour for the icon.
+    const chipBg = bgColor ?? (theme.dark ? `${palette.base}33` : palette.bg);
+    const iconColor = color ?? (theme.dark ? palette.base : palette.fg);
 
     return (
-        <View style={[styles.container, { backgroundColor: bgColor ?? theme.colors.surfaceVariant, padding: Math.max(8, size / 2), borderRadius: (size + 16) / 2 }]}>
-            <Icon source={pick as any} size={size} color={color ?? theme.colors.onSurface} />
+        <View style={[styles.container, { backgroundColor: chipBg, padding: Math.max(8, size / 2), borderRadius: (size + 16) / 2 }]}>
+            <Icon source={pick as any} size={size} color={iconColor} />
         </View>
     );
 };

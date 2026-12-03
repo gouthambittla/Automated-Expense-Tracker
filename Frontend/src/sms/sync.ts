@@ -2,7 +2,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getExpensesRequest, postCapturedExpenseRequest, type CreateExpensePayload } from '../services/expenseAPI';
 import type { ExpenseSlice } from '../store/slices/expenseSlice';
 import useStore from '../store/useStore';
-import { lightTheme } from '../theme/GlobalTheme';
 import { mapExpenseToStoreItem } from '../utils/mapExpense';
 import { captureStore } from './captureStore';
 
@@ -15,9 +14,8 @@ let inFlight: Promise<SyncResult> | null = null;
 const refreshStore = async (token: string) => {
     const data = await getExpensesRequest(token);
     const state = useStore.getState() as ExpenseSlice;
-    // Keep the icon colour the screens already use; sync runs outside React, without the theme.
-    const iconBg = state.expenses[0]?.iconBgColor ?? lightTheme.colors.tertiaryContainer;
-    state.setExpenses((data.expenses || []).map((e: any, idx: number) => mapExpenseToStoreItem(e, idx, iconBg)));
+    // No icon colour here: CategoryIcon picks it from the category.
+    state.setExpenses((data.expenses || []).map((e: any, idx: number) => mapExpenseToStoreItem(e, idx)));
 };
 
 const runSync = async (): Promise<SyncResult> => {

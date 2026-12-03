@@ -134,7 +134,7 @@ const AddExpense = () => {
             const created = await createExpenseRequest(token, payload);
 
             if (created?.expense) {
-                addExpense(mapExpenseToStoreItem(created.expense, 0, theme.colors.tertiaryContainer));
+                addExpense(mapExpenseToStoreItem(created.expense));
             }
 
             // refresh full list from server and update store
@@ -142,7 +142,7 @@ const AddExpense = () => {
                 const data = await getExpensesRequest(token);
                 const expenses = data.expenses || [];
 
-                const mapped = expenses.map((e: any, idx: number) => mapExpenseToStoreItem(e, idx, theme.colors.tertiaryContainer));
+                const mapped = expenses.map((e: any, idx: number) => mapExpenseToStoreItem(e, idx));
 
                 setExpenses(mapped);
             } catch (err) {

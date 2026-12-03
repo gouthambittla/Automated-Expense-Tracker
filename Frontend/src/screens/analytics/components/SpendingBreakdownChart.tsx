@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import Svg, { Circle, G, Path } from 'react-native-svg'
 import { lightTheme, shadows } from '@/src/theme/GlobalTheme'
+import { categoryColorsFor } from '@/src/theme/categoryColors'
 
 interface Expense {
     id: string | number
@@ -18,15 +19,6 @@ interface CategoryBreakdown {
     startAngle: number
     endAngle: number
     midAngle: number
-}
-
-const CATEGORY_COLORS: Record<string, string> = {
-    Food: '#FF6B6B',
-    Transport: '#4A90E2',
-    Shopping: '#50C878',
-    Bills: '#FFA500',
-    Entertainment: '#52B0E8',
-    Other: '#9B9B9B',
 }
 
 interface SpendingBreakdownChartProps {
@@ -117,7 +109,7 @@ const SpendingBreakdownChart: React.FC<SpendingBreakdownChartProps> = ({ expense
                     category,
                     amount,
                     percentage: total > 0 ? Number(((amount / total) * 100).toFixed(1)) : 0,
-                    color: CATEGORY_COLORS[category] || '#9B9B9B',
+                    color: categoryColorsFor(category).base,
                     startAngle: adjustedStartAngle,
                     endAngle: adjustedEndAngle,
                     midAngle,

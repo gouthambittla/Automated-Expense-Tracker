@@ -72,7 +72,7 @@ const Home = () => {
                 const expenses = data.expenses || [];
 
                 const mapped = expenses.map((e: any, idx: number) =>
-                    mapExpenseToStoreItem(e, idx, theme.colors.tertiaryContainer),
+                    mapExpenseToStoreItem(e, idx),
                 );
 
                 // dedupe by id to avoid duplicates
