@@ -2,6 +2,10 @@
 # (the app lives in Frontend/), and this file replaces every .gitignore for that
 # upload, so it must repeat their rules as well as excluding the non-app folders.
 
+# The shallow clone's .git still holds every blob of HEAD, model binaries included;
+# eas-cli drops it from the upload only when it is listed here.
+/.git
+
 # Not part of the mobile app (AiModel/ alone is ~500 MB of model binaries)
 /AiModel/
 /Backend/
