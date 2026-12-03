@@ -23,7 +23,7 @@ Subagents live in `.claude/agents/`. Each one is paired with a skill in `.claude
 
 | Dir | Stack | Run |
 |---|---|---|
-| `Frontend/` | Expo 54, React Native 0.81, TypeScript, React Navigation, React Native Paper, Zustand | Android dev build: phone on USB (`adb devices`), then `cd Frontend && npx expo run:android`; later `npm start` serves JS to the installed build. Expo Go no longer works (native SMS module). |
+| `Frontend/` | Expo 58, React Native 0.88, TypeScript, React Navigation, React Native Paper, Zustand | UI testing: `cd Frontend && npm start` (Expo Go, scan QR; SMS auto-capture is off there because Expo Go lacks the native SMS module). SMS auto-capture: dev build via `npx expo run:android` (phone on USB), then `npm run start:dev`. Release builds will use EAS. |
 | `Backend/` | Node.js ESM, Express 5, `pg` (raw SQL), JWT, Zod, helmet, express-rate-limit | `cd Backend && npm run dev` (port 5000) |
 | `AiModel/` | Python, DistilBERT multi-task model exported to ONNX, FastAPI inference server | `cd AiModel/serve && python api.py` (127.0.0.1:8001) |
 
