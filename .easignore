@@ -1,0 +1,44 @@
+# What EAS Build uploads from this repo. EAS archives the whole git repository
+# (the app lives in Frontend/), and this file replaces every .gitignore for that
+# upload, so it must repeat their rules as well as excluding the non-app folders.
+
+# Not part of the mobile app (AiModel/ alone is ~500 MB of model binaries)
+/AiModel/
+/Backend/
+/docs/
+/.claude/
+/.superpowers/
+
+# Secrets
+**/.env
+**/.env*.local
+**/*.jks
+**/*.p8
+**/*.p12
+**/*.key
+**/*.pem
+**/*.mobileprovision
+
+# Dependencies and generated output (EAS installs and prebuilds itself)
+**/node_modules/
+Frontend/.expo/
+Frontend/dist/
+Frontend/web-build/
+Frontend/expo-env.d.ts
+Frontend/android/
+Frontend/ios/
+Frontend/modules/*/android/build/
+**/.kotlin/
+**/*.tsbuildinfo
+Frontend/app-example/
+
+# Misc
+**/.DS_Store
+**/npm-debug.*
+**/yarn-debug.*
+**/yarn-error.*
+**/.metro-health-check*
+**/*.orig.*
+__pycache__/
+*.pyc
+.pytest_cache/
