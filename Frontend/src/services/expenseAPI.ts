@@ -111,3 +111,17 @@ export const deleteExpenseRequest = async (token: string, id: string): Promise<v
         throw new Error(data?.message || 'Failed to delete expense');
     }
 };
+
+/** Sets `category` on the user's past expenses from the payee `key` (after "remember category"). */
+export const applyCategoryRuleRequest = async (token: string, key: string, category: string): Promise<{ updated: number }> => {
+    const response = await fetch(`${API_BASE_URL}/api/expenses/category-rules/apply`, {
+        method: 'POST',
+        headers: authHeaders(token),
+        body: JSON.stringify({ key, category }),
+    });
+    const data = await readJson(response);
+    if (!response.ok) {
+        throw new Error(data?.message || 'Failed to update past expenses');
+    }
+    return { updated: Number(data?.updated ?? 0) };
+};

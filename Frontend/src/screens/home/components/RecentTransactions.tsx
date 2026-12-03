@@ -1,10 +1,13 @@
-import { StyleSheet, Text, View, TouchableOpacity } from 'react-native'
-import React from 'react'
+import { Pressable, StyleSheet, Text, View, TouchableOpacity } from 'react-native'
+import React, { useState } from 'react'
 import { useTheme } from 'react-native-paper'
 import { useNavigation } from '@react-navigation/native'
 import CustomCard from '@/src/styleComponents/CustomCard'
 import CategoryIcon from '@/src/utils/CategoryIcon'
 import { formatDayDateMonth } from '@/src/utils/dateUtils'
+import { useAuth } from '@/src/context/AuthContext'
+import { reloadExpenses } from '@/src/utils/reloadExpenses'
+import EditExpenseSheet from '@/src/screens/transcations/components/EditExpenseSheet'
 
 type Transaction = {
     id: string | number;
@@ -24,6 +27,8 @@ const RecentTransactions = ({ transactions }: { transactions?: Transaction[] }) 
     const list = transactions || []
 
     const navigation = useNavigation();
+    const { token } = useAuth();
+    const [editing, setEditing] = useState<any | null>(null);
 
     const onViewAll = () => {
         navigation.navigate('Transcations' as never);
@@ -45,7 +50,13 @@ const RecentTransactions = ({ transactions }: { transactions?: Transaction[] }) 
                         </Text>
                     ) : null}
                     {list.map((tx) => (
-                        <View key={String(tx.id)} style={{ marginBottom: 12 }}>
+                        <Pressable
+                            key={String(tx.id)}
+                            onPress={() => setEditing(tx)}
+                            accessibilityRole="button"
+                            accessibilityHint="Edit or delete this expense"
+                            style={({ pressed }) => ({ marginBottom: 12, opacity: pressed ? 0.6 : 1 })}
+                        >
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                                 <CategoryIcon category={tx.category} entryType={tx.entryType} merchant={tx.name} size={24} bgColor={tx.iconBgColor} />
 
@@ -67,10 +78,15 @@ const RecentTransactions = ({ transactions }: { transactions?: Transaction[] }) 
                                     </Text>
                                 </View>
                             </View>
-                        </View>
+                        </Pressable>
                     ))}
                 </CustomCard>
             </View>
+            <EditExpenseSheet
+                expense={editing}
+                onClose={() => setEditing(null)}
+                onPastUpdated={() => { if (token) reloadExpenses(token).catch(() => undefined) }}
+            />
         </>
     )
 }

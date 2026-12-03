@@ -13,6 +13,7 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import { isSmsListenerAvailable } from '@/modules/sms-listener';
 import SmsSetup from '@/src/screens/smsSetup/SmsSetup';
+import SmsReview from '@/src/screens/smsReview/SmsReview';
 import { SETUP_DONE_KEY } from '@/src/sms/catchUp';
 import { useTheme } from 'react-native-paper';
 import { LayoutWrapper } from './LayoutWrapper';
@@ -89,6 +90,7 @@ export default function RootNavigator() {
                             <Stack.Screen name='Analytics' component={Analytics} />
                             <Stack.Screen name='Transcations' component={Transcations} />
                             <Stack.Screen name='Profile' component={Profile} />
+                            <Stack.Screen name='SmsReview' component={SmsReview} />
                             <Stack.Screen
                                 name='AddExpense'
                                 component={AddExpense}

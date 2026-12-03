@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { IconButton, useTheme } from 'react-native-paper';
 import SpendingCard from './components/SpendingCard';
 import RecentTransactions from './components/RecentTransactions';
+import ReviewQueueCard from './components/ReviewQueueCard';
 import { useAuth } from '@/src/context/AuthContext';
 import { getExpensesRequest } from '@/src/services/expenseAPI';
 import { isSpendingEntry } from '@/src/utils/spending';
@@ -125,6 +126,7 @@ const Home = () => {
                 </View>
             </CustomHeader>
             <View style={styles.mainContent}>
+                <ReviewQueueCard />
                 {/* Threshold exceeded banner */}
                 {isMonthlyThresholdExceeded && (
                     <View style={[styles.banner, { backgroundColor: theme.colors.errorContainer }]} accessibilityRole="alert">

@@ -1,24 +1,35 @@
 import { CustomHeader } from '@/src/header/CustomHeader'
 import React, { useState } from 'react'
-import { StyleSheet, Text, View, ScrollView } from 'react-native'
-import { Searchbar, useTheme } from 'react-native-paper'
+import { Pressable, StyleSheet, Text, TextInput, View, ScrollView } from 'react-native'
+import { Icon, Searchbar, useTheme } from 'react-native-paper'
 import PillSegment from '@/src/styleComponents/PillSegment'
 import CustomCard from '@/src/styleComponents/CustomCard'
 import { useExpenses } from '@/src/store/useStore'
 import CategoryIcon from '@/src/utils/CategoryIcon'
 import { formatDayDateMonth } from '@/src/utils/dateUtils'
 import dayjs from 'dayjs'
+import { useAuth } from '@/src/context/AuthContext'
+import { reloadExpenses } from '@/src/utils/reloadExpenses'
+import EditExpenseSheet from './components/EditExpenseSheet'
+import { CATEGORIES } from '@/src/utils/expenseForm'
+import { categoryColorsFor } from '@/src/theme/categoryColors'
+import { activeFilterCount, DEFAULT_FILTERS, filterTransactions, type DateRange, type SourceFilter, type TransactionFilters } from '@/src/utils/transactionFilters'
 import customParseFormat from 'dayjs/plugin/customParseFormat'
 
 dayjs.extend(customParseFormat)
 
 const Transcations = () => {
-    const [searchQuery, setSearchQuery] = React.useState('')
-    const [selectedFilter, setSelectedFilter] = useState('All')
+    const [filters, setFilters] = useState<TransactionFilters>(DEFAULT_FILTERS)
+    const [showFilters, setShowFilters] = useState(false)
+    const setFilter = <K extends keyof TransactionFilters>(key: K, value: TransactionFilters[K]) =>
+        setFilters((f) => ({ ...f, [key]: value }))
+    const extraFilters = activeFilterCount(filters)
     const theme = useTheme()
     const styles = createStyles(theme)
 
     const expenses = useExpenses() || [];
+    const { token } = useAuth()
+    const [editing, setEditing] = useState<any | null>(null)
 
     const normalizeDate = (dStr: string) => {
         if (!dStr) return null;
@@ -90,41 +101,7 @@ const Transcations = () => {
         return result;
     };
 
-    // Filtering and search
-    const matchesSearch = (tx: any, q: string) => {
-        if (!q) return true;
-        const s = q.toLowerCase();
-        return (
-            String(tx.name || '').toLowerCase().includes(s) ||
-            String(tx.category || '').toLowerCase().includes(s) ||
-            String(tx.merchant || '').toLowerCase().includes(s)
-        );
-    };
-
-    const inSelectedRange = (tx: any, range: string) => {
-        if (!range || range === 'All') return true;
-        const d = normalizeDate(tx.date);
-        if (!d) return false;
-        const now = new Date();
-        const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-
-        if (range === 'Today') {
-            return d.toDateString() === startOfToday.toDateString();
-        }
-
-        if (range === 'Week') {
-            const diff = (startOfToday.getTime() - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / (1000 * 60 * 60 * 24);
-            return diff >= 0 && diff < 7;
-        }
-
-        if (range === 'Month') {
-            return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
-        }
-
-        return true;
-    };
-
-    const filtered = expenses.filter((tx: any) => matchesSearch(tx, searchQuery) && inSelectedRange(tx, selectedFilter));
+    const filtered = filterTransactions(expenses, filters);
 
     const grouped = groupExpensesByDate(filtered);
 
@@ -136,8 +113,8 @@ const Transcations = () => {
                     <Searchbar
                         style={styles.searchBar}
                         placeholder="Search transactions..."
-                        onChangeText={setSearchQuery}
-                        value={searchQuery}
+                        onChangeText={(v) => setFilter('query', v)}
+                        value={filters.query}
                         icon="magnify"
                     />
                 </View>
@@ -145,8 +122,8 @@ const Transcations = () => {
 
             <View style={styles.filterContainer}>
                 <PillSegment
-                    value={selectedFilter}
-                    onChange={setSelectedFilter}
+                    value={filters.range}
+                    onChange={(v) => setFilter('range', v as DateRange)}
                     options={[
                         { value: 'All', label: 'All' },
                         { value: 'Today', label: 'Today' },
@@ -154,17 +131,107 @@ const Transcations = () => {
                         { value: 'Month', label: 'Month' },
                     ]}
                 />
+                <View style={styles.filterBar}>
+                    <Pressable
+                        onPress={() => setShowFilters((s) => !s)}
+                        accessibilityRole="button"
+                        accessibilityState={{ expanded: showFilters }}
+                        style={[styles.filterToggle, { borderColor: extraFilters ? theme.colors.primary : theme.colors.outline }]}
+                    >
+                        <Icon source="filter-variant" size={18} color={extraFilters ? theme.colors.primary : theme.colors.onSurface} />
+                        <Text style={{ color: extraFilters ? theme.colors.primary : theme.colors.onSurface, fontWeight: '600' }}>
+                            {extraFilters ? `Filters (${extraFilters})` : 'Filters'}
+                        </Text>
+                    </Pressable>
+                    {extraFilters > 0 && (
+                        <Pressable
+                            onPress={() => setFilters((f) => ({ ...DEFAULT_FILTERS, query: f.query, range: f.range }))}
+                            accessibilityRole="button"
+                            style={styles.clearButton}
+                        >
+                            <Text style={{ color: theme.colors.primary, fontWeight: '600' }}>Clear</Text>
+                        </Pressable>
+                    )}
+                    <Text style={[styles.resultCount, { color: theme.colors.onSurfaceVariant }]}>
+                        {filtered.length} {filtered.length === 1 ? 'result' : 'results'}
+                    </Text>
+                </View>
+
+                {showFilters && (
+                    <View style={[styles.panel, { backgroundColor: theme.colors.surface }]}>
+                        <Text style={styles.panelLabel}>Category</Text>
+                        <View style={styles.chips}>
+                            {CATEGORIES.map((c) => {
+                                const selected = filters.category === c
+                                const colors = categoryColorsFor(c)
+                                return (
+                                    <Pressable
+                                        key={c}
+                                        onPress={() => setFilter('category', selected ? null : c)}
+                                        accessibilityRole="button"
+                                        accessibilityState={{ selected }}
+                                        style={[styles.chip, { backgroundColor: selected ? colors.bg : 'transparent', borderColor: selected ? colors.fg : theme.colors.outline }]}
+                                    >
+                                        <Text style={{ color: selected ? colors.fg : theme.colors.onSurface, fontWeight: selected ? '700' : '500' }}>{c}</Text>
+                                    </Pressable>
+                                )
+                            })}
+                        </View>
+
+                        <Text style={styles.panelLabel}>Source</Text>
+                        <PillSegment
+                            value={filters.source}
+                            onChange={(v) => setFilter('source', v as SourceFilter)}
+                            options={[
+                                { value: 'all', label: 'All' },
+                                { value: 'manual', label: 'Added by me' },
+                                { value: 'sms', label: 'From SMS' },
+                            ]}
+                        />
+
+                        <Text style={styles.panelLabel}>Amount (₹)</Text>
+                        <View style={styles.amountRow}>
+                            <TextInput
+                                style={[styles.amountInput, { borderColor: theme.colors.outline, color: theme.colors.onSurface }]}
+                                value={filters.minAmount}
+                                onChangeText={(v) => setFilter('minAmount', v)}
+                                placeholder="Min"
+                                placeholderTextColor={theme.colors.onSurfaceVariant}
+                                keyboardType="decimal-pad"
+                                accessibilityLabel="Minimum amount"
+                            />
+                            <Text style={{ color: theme.colors.onSurfaceVariant }}>to</Text>
+                            <TextInput
+                                style={[styles.amountInput, { borderColor: theme.colors.outline, color: theme.colors.onSurface }]}
+                                value={filters.maxAmount}
+                                onChangeText={(v) => setFilter('maxAmount', v)}
+                                placeholder="Max"
+                                placeholderTextColor={theme.colors.onSurfaceVariant}
+                                keyboardType="decimal-pad"
+                                accessibilityLabel="Maximum amount"
+                            />
+                        </View>
+                    </View>
+                )}
             </View>
             <View style={styles.content}>
                 {grouped.length === 0 ? (
-                    <Text style={styles.dateText}>No transactions</Text>
+                    <Text style={styles.dateText}>
+                        {expenses.length === 0 ? 'No transactions yet' : 'No transactions match these filters'}
+                    </Text>
                 ) : (
                     grouped.map((g) => (
                         <View key={g.key} style={{ marginBottom: 12 }}>
                             <Text style={styles.dateText}>{g.label}</Text>
                             <CustomCard style={{ marginBottom: 12, elevation: 0, shadowOpacity: 0 }} contentStyle={{ paddingHorizontal: 12 }}>
                                 {g.items.map((tx: any) => (
-                                    <View key={String(tx.id)} style={{ paddingVertical: 10 }}>
+                                    <Pressable
+                                        key={String(tx.id)}
+                                        onPress={() => setEditing(tx)}
+                                        accessibilityRole="button"
+                                        accessibilityHint="Edit or delete this expense"
+                                        style={({ pressed }) => ({ paddingVertical: 10, opacity: pressed ? 0.6 : 1 })}
+                                    >
                                         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                                             <CategoryIcon category={tx.category} entryType={tx.entryType} merchant={tx.name} size={24} bgColor={tx.iconBgColor} />
 
@@ -186,13 +253,18 @@ const Transcations = () => {
                                                 </Text>
                                             </View>
                                         </View>
-                                    </View>
+                                    </Pressable>
                                 ))}
                             </CustomCard>
                         </View>
                     ))
                 )}
             </View>
+            <EditExpenseSheet
+                expense={editing}
+                onClose={() => setEditing(null)}
+                onPastUpdated={() => { if (token) reloadExpenses(token).catch(() => undefined) }}
+            />
         </ScrollView>
     )
 }
@@ -221,6 +293,68 @@ const createStyles = (theme: any) =>
             paddingTop: 12,
             paddingBottom: 10,
             backgroundColor: theme.colors.background,
+        },
+        filterBar: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 12,
+            marginTop: 12,
+        },
+        filterToggle: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 6,
+            borderWidth: 1,
+            borderRadius: 18,
+            paddingHorizontal: 14,
+            minHeight: 36,
+        },
+        clearButton: {
+            minHeight: 36,
+            justifyContent: 'center',
+            paddingHorizontal: 4,
+        },
+        resultCount: {
+            marginLeft: 'auto',
+            fontSize: 13,
+        },
+        panel: {
+            marginTop: 12,
+            borderRadius: 14,
+            padding: 14,
+        },
+        panelLabel: {
+            fontSize: 13,
+            fontWeight: '600',
+            color: theme.colors.onSurfaceVariant,
+            marginTop: 8,
+            marginBottom: 8,
+        },
+        chips: {
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            gap: 8,
+        },
+        chip: {
+            borderWidth: 1,
+            borderRadius: 18,
+            paddingHorizontal: 14,
+            paddingVertical: 8,
+            minHeight: 36,
+            justifyContent: 'center',
+        },
+        amountRow: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 10,
+        },
+        amountInput: {
+            flex: 1,
+            borderWidth: 1,
+            borderRadius: 10,
+            paddingHorizontal: 12,
+            minHeight: 44,
+            fontSize: 16,
         },
         content: {
             flex: 1,

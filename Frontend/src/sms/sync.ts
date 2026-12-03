@@ -1,8 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getExpensesRequest, postCapturedExpenseRequest, type CreateExpensePayload } from '../services/expenseAPI';
-import type { ExpenseSlice } from '../store/slices/expenseSlice';
-import useStore from '../store/useStore';
-import { mapExpenseToStoreItem } from '../utils/mapExpense';
+import { postCapturedExpenseRequest, type CreateExpensePayload } from '../services/expenseAPI';
+import { reloadExpenses } from '../utils/reloadExpenses';
 import { captureStore } from './captureStore';
 
 export type SyncResult = { synced: number; failed: number; authFailed: boolean };
@@ -10,13 +8,6 @@ export type SyncResult = { synced: number; failed: number; authFailed: boolean }
 const TOKEN_KEY = 'auth_token';
 
 let inFlight: Promise<SyncResult> | null = null;
-
-const refreshStore = async (token: string) => {
-    const data = await getExpensesRequest(token);
-    const state = useStore.getState() as ExpenseSlice;
-    // No icon colour here: CategoryIcon picks it from the category.
-    state.setExpenses((data.expenses || []).map((e: any, idx: number) => mapExpenseToStoreItem(e, idx)));
-};
 
 const runSync = async (): Promise<SyncResult> => {
     const result: SyncResult = { synced: 0, failed: 0, authFailed: false };
@@ -58,7 +49,7 @@ const runSync = async (): Promise<SyncResult> => {
 
     if (result.synced > 0) {
         try {
-            await refreshStore(token);
+            await reloadExpenses(token);
         } catch {
             // The items are saved; the list refreshes on the next screen load.
         }
