@@ -5,11 +5,11 @@ const getBaseUrl = () => {
     //     return 'http://10.0.2.2:5000';
     // }
 
-    if (Platform.OS === 'ios' || Platform.OS === 'web') {
+    if (Platform.OS === 'web') {
         return 'http://localhost:5000';
     }
 
-    // Physical device
+    // Physical device (Android / iOS) or simulator fallback
     return process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5000';
 };
 
