@@ -1,15 +1,20 @@
 {
   "expo": {
-    "name": "Frontend",
+    "name": "AutoTally",
     "slug": "Frontend",
     "version": "1.0.0",
     "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
     "scheme": "frontend",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true
     },
     "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "backgroundColor": "#e8f2fc"
+      },
       "predictiveBackGestureEnabled": false,
       "package": "com.automatedexpensetracker.app"
     },

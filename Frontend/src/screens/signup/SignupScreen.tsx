@@ -1,106 +1,143 @@
 import { useAuth } from '@/src/context/AuthContext';
+import { useSnackbar } from '@/src/context/SnackbarContext';
+import { friendlyErrorMessage } from '@/src/utils/errorMessage';
 import { useNavigation } from '@react-navigation/native';
 import React, { useState } from 'react';
-import {
-    Alert,
-    SafeAreaView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
-} from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
+import { AuthCardLayout, AuthField } from '../auth/AuthCardLayout';
 
 export default function SignupScreen() {
     const { signup } = useAuth();
+    const { showSnackbar } = useSnackbar();
     const navigation = useNavigation();
 
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
+    const [errors, setErrors] = useState<{ name?: string; email?: string; password?: string; form?: string }>({});
     const [submitting, setSubmitting] = useState(false);
 
     const handleSignup = async () => {
-        if (!name || !email || !password) {
-            Alert.alert('Error', 'Please enter name, email and password');
+        const nextErrors: { name?: string; email?: string; password?: string } = {};
+        const trimmedName = name.trim();
+        const trimmedEmail = email.trim();
+
+        if (!trimmedName) nextErrors.name = 'Name is required.';
+        if (!trimmedEmail) nextErrors.email = 'Email is required.';
+        else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) nextErrors.email = 'Enter a valid email address.';
+        if (!password) nextErrors.password = 'Password is required.';
+        else if (password.length < 6) nextErrors.password = 'Password must be at least 6 characters.';
+
+        if (Object.keys(nextErrors).length > 0) {
+            setErrors(nextErrors);
             return;
         }
 
-        if (password.length < 6) {
-            Alert.alert('Error', 'Password should be at least 6 characters');
-            return;
-        }
-
+        setErrors({});
         try {
             setSubmitting(true);
-            await signup(name, email, password);
+            await signup(trimmedName, trimmedEmail, password);
         } catch (error: any) {
-            Alert.alert('Signup failed', error?.message || 'Something went wrong');
+            const msg = friendlyErrorMessage(error, 'Unable to create account. Please try again.');
+            setErrors({ form: msg });
+            showSnackbar(msg, { variant: 'error' });
         } finally {
             setSubmitting(false);
         }
     };
 
     return (
-        <SafeAreaView style={styles.container}>
-            <View style={styles.card}>
-                <Text style={styles.title}>Create account</Text>
-
-                <TextInput
-                    style={styles.input}
-                    placeholder="Name"
-                    value={name}
-                    onChangeText={setName}
-                />
-
-                <TextInput
-                    style={styles.input}
-                    placeholder="Email"
-                    autoCapitalize="none"
-                    keyboardType="email-address"
-                    value={email}
-                    onChangeText={setEmail}
-                />
-
-                <TextInput
-                    style={styles.input}
-                    placeholder="Password"
-                    secureTextEntry
-                    value={password}
-                    onChangeText={setPassword}
-                />
-
-                <TouchableOpacity style={styles.button} onPress={handleSignup} disabled={submitting}>
-                    <Text style={styles.buttonText}>
-                        {submitting ? 'Creating account...' : 'Sign up'}
+        <AuthCardLayout
+            heading="Create your account"
+            subheading="Sign up to start automated expense tracking"
+            formError={errors.form}
+            footer={
+                <Pressable onPress={() => navigation.navigate('Login' as never)}>
+                    <Text style={styles.footerText}>
+                        Already have an account? <Text style={styles.footerLink}>Log in</Text>
                     </Text>
-                </TouchableOpacity>
+                </Pressable>
+            }
+        >
+            <AuthField
+                label="Full Name"
+                icon="account-outline"
+                placeholder="Your name"
+                value={name}
+                error={errors.name}
+                onChangeText={(v) => {
+                    setName(v);
+                    if (errors.name || errors.form) setErrors((e) => ({ ...e, name: undefined, form: undefined }));
+                }}
+            />
 
-                <TouchableOpacity onPress={() => navigation.navigate('Login' as never)}>
-                    <Text style={styles.link}>Already have an account? Login</Text>
-                </TouchableOpacity>
-            </View>
-        </SafeAreaView>
+            <AuthField
+                label="Email Address"
+                icon="email-outline"
+                placeholder="name@example.com"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                value={email}
+                error={errors.email}
+                onChangeText={(v) => {
+                    setEmail(v);
+                    if (errors.email || errors.form) setErrors((e) => ({ ...e, email: undefined, form: undefined }));
+                }}
+            />
+
+            <AuthField
+                label="Password"
+                icon="lock-outline"
+                placeholder="At least 6 characters"
+                secure
+                autoCapitalize="none"
+                value={password}
+                error={errors.password}
+                onChangeText={(v) => {
+                    setPassword(v);
+                    if (errors.password || errors.form) setErrors((e) => ({ ...e, password: undefined, form: undefined }));
+                }}
+            />
+
+            <Pressable
+                style={({ pressed }) => [styles.primaryBtn, (submitting || pressed) && styles.primaryBtnPressed]}
+                onPress={handleSignup}
+                disabled={submitting}
+                accessibilityRole="button"
+            >
+                {submitting ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                    <Text style={styles.primaryBtnText}>Sign Up</Text>
+                )}
+            </Pressable>
+        </AuthCardLayout>
     );
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, justifyContent: 'center', padding: 20, backgroundColor: '#fff' },
-    card: { gap: 14 },
-    title: { fontSize: 28, fontWeight: '700', marginBottom: 10 },
-    input: {
-        borderWidth: 1,
-        borderColor: '#ddd',
-        borderRadius: 10,
-        paddingHorizontal: 14,
-        paddingVertical: 12,
-    },
-    button: {
-        backgroundColor: '#111',
-        paddingVertical: 14,
-        borderRadius: 10,
+    primaryBtn: {
+        marginTop: 6,
+        backgroundColor: '#1E7EEB',
+        borderRadius: 12,
+        minHeight: 50,
         alignItems: 'center',
+        justifyContent: 'center',
     },
-    buttonText: { color: '#fff', fontWeight: '600' },
-    link: { textAlign: 'center', marginTop: 8 },
+    primaryBtnPressed: {
+        opacity: 0.85,
+    },
+    primaryBtnText: {
+        color: '#FFFFFF',
+        fontSize: 16,
+        fontWeight: '700',
+    },
+    footerText: {
+        fontSize: 14,
+        color: '#475569',
+    },
+    footerLink: {
+        color: '#1976D2',
+        fontWeight: '700',
+    },
 });

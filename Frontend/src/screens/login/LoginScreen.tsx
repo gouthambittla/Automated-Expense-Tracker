@@ -1,92 +1,138 @@
 import { useAuth } from '@/src/context/AuthContext';
+import { useSnackbar } from '@/src/context/SnackbarContext';
+import { friendlyErrorMessage } from '@/src/utils/errorMessage';
 import { useNavigation } from '@react-navigation/native';
 import React, { useState } from 'react';
-import {
-    Alert,
-    SafeAreaView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
-} from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
+import { AuthCardLayout, AuthField } from '../auth/AuthCardLayout';
 
 export default function LoginScreen() {
     const { login } = useAuth();
+    const { showSnackbar } = useSnackbar();
     const navigation = useNavigation();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
+    const [errors, setErrors] = useState<{ email?: string; password?: string; form?: string }>({});
     const [submitting, setSubmitting] = useState(false);
 
     const handleLogin = async () => {
-        if (!email || !password) {
-            Alert.alert('Error', 'Please enter email and password');
+        const nextErrors: { email?: string; password?: string } = {};
+        const trimmedEmail = email.trim();
+        if (!trimmedEmail) nextErrors.email = 'Email is required.';
+        else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) nextErrors.email = 'Enter a valid email address.';
+        if (!password) nextErrors.password = 'Password is required.';
+
+        if (Object.keys(nextErrors).length > 0) {
+            setErrors(nextErrors);
             return;
         }
 
+        setErrors({});
         try {
             setSubmitting(true);
-            await login(email, password);
+            await login(trimmedEmail, password);
         } catch (error: any) {
-            Alert.alert('Login failed', error?.message || 'Something went wrong');
+            const msg = friendlyErrorMessage(error, 'Unable to log in. Please check your credentials.');
+            setErrors({ form: msg });
+            showSnackbar(msg, { variant: 'error' });
         } finally {
             setSubmitting(false);
         }
     };
 
     return (
-        <SafeAreaView style={styles.container}>
-            <View style={styles.card}>
-                <Text style={styles.title}>Login</Text>
-
-                <TextInput
-                    style={styles.input}
-                    placeholder="Email"
-                    autoCapitalize="none"
-                    keyboardType="email-address"
-                    value={email}
-                    onChangeText={setEmail}
-                />
-
-                <TextInput
-                    style={styles.input}
-                    placeholder="Password"
-                    secureTextEntry
-                    value={password}
-                    onChangeText={setPassword}
-                />
-
-                <TouchableOpacity style={styles.button} onPress={handleLogin} disabled={submitting}>
-                    <Text style={styles.buttonText}>
-                        {submitting ? 'Logging in...' : 'Login'}
+        <AuthCardLayout
+            heading="Welcome back"
+            subheading="Log in to view your automated expense analysis"
+            formError={errors.form}
+            footer={
+                <Pressable onPress={() => navigation.navigate('Signup' as never)}>
+                    <Text style={styles.footerText}>
+                        Don&apos;t have an account? <Text style={styles.footerLink}>Sign up</Text>
                     </Text>
-                </TouchableOpacity>
+                </Pressable>
+            }
+        >
+            <AuthField
+                label="Email Address"
+                icon="email-outline"
+                placeholder="name@example.com"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                value={email}
+                error={errors.email}
+                onChangeText={(v) => {
+                    setEmail(v);
+                    if (errors.email || errors.form) setErrors((e) => ({ ...e, email: undefined, form: undefined }));
+                }}
+            />
 
-                <TouchableOpacity onPress={() => navigation.navigate('Signup' as never)}>
-                    <Text style={styles.link}>Don&apos;t have an account? Sign up</Text>
-                </TouchableOpacity>
-            </View>
-        </SafeAreaView>
+            <AuthField
+                label="Password"
+                icon="lock-outline"
+                placeholder="Enter your password"
+                secure
+                autoCapitalize="none"
+                value={password}
+                error={errors.password}
+                rightLabel={
+                    <Pressable
+                        onPress={() => showSnackbar('Password reset is coming soon.', { variant: 'info' })}
+                        hitSlop={6}
+                    >
+                        <Text style={styles.forgotLink}>Forgot password?</Text>
+                    </Pressable>
+                }
+                onChangeText={(v) => {
+                    setPassword(v);
+                    if (errors.password || errors.form) setErrors((e) => ({ ...e, password: undefined, form: undefined }));
+                }}
+            />
+
+            <Pressable
+                style={({ pressed }) => [styles.primaryBtn, (submitting || pressed) && styles.primaryBtnPressed]}
+                onPress={handleLogin}
+                disabled={submitting}
+                accessibilityRole="button"
+            >
+                {submitting ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                    <Text style={styles.primaryBtnText}>Log In</Text>
+                )}
+            </Pressable>
+        </AuthCardLayout>
     );
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, justifyContent: 'center', padding: 20, backgroundColor: '#fff' },
-    card: { gap: 14 },
-    title: { fontSize: 28, fontWeight: '700', marginBottom: 10 },
-    input: {
-        borderWidth: 1,
-        borderColor: '#ddd',
-        borderRadius: 10,
-        paddingHorizontal: 14,
-        paddingVertical: 12,
+    forgotLink: {
+        fontSize: 13,
+        fontWeight: '600',
+        color: '#1976D2',
     },
-    button: {
-        backgroundColor: '#111',
-        paddingVertical: 14,
-        borderRadius: 10,
+    primaryBtn: {
+        marginTop: 6,
+        backgroundColor: '#1E7EEB',
+        borderRadius: 12,
+        minHeight: 50,
         alignItems: 'center',
+        justifyContent: 'center',
     },
-    buttonText: { color: '#fff', fontWeight: '600' },
-    link: { textAlign: 'center', marginTop: 8 },
+    primaryBtnPressed: {
+        opacity: 0.85,
+    },
+    primaryBtnText: {
+        color: '#FFFFFF',
+        fontSize: 16,
+        fontWeight: '700',
+    },
+    footerText: {
+        fontSize: 14,
+        color: '#475569',
+    },
+    footerLink: {
+        color: '#1976D2',
+        fontWeight: '700',
+    },
 });
