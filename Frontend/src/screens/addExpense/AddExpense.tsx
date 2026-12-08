@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import {
-    Alert,
     Platform,
     ScrollView,
     StyleSheet,
@@ -15,8 +14,10 @@ import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/dat
 import { Icon, useTheme } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@/src/context/AuthContext';
+import { useSnackbar } from '@/src/context/SnackbarContext';
 import { createExpenseRequest, getExpensesRequest } from '@/src/services/expenseAPI';
 import { useAddExpense, useSetExpenses } from '@/src/store/useStore';
+import { friendlyErrorMessage } from '@/src/utils/errorMessage';
 import { mapExpenseToStoreItem } from '@/src/utils/mapExpense';
 
 const categories = ['Food', 'Transport', 'Shopping', 'Bills', 'Entertainment', 'Other'];
@@ -33,6 +34,7 @@ const AddExpense = () => {
     const navigation = useNavigation();
     const { width } = useWindowDimensions();
     const { token } = useAuth();
+    const { showSnackbar } = useSnackbar();
     const addExpense = useAddExpense();
     const setExpenses = useSetExpenses();
 
@@ -52,6 +54,7 @@ const AddExpense = () => {
     const [selectedDate, setSelectedDate] = useState(new Date());
     const [showDatePicker, setShowDatePicker] = useState(false);
     const [submitting, setSubmitting] = useState(false);
+    const [errors, setErrors] = useState<{ amount?: string; category?: string; person?: string }>({});
 
     const paymentMethods = ['Cash', 'Card', 'UPI', 'Bank Transfer'];
     const formattedDate = formatDate(selectedDate);
@@ -62,6 +65,7 @@ const AddExpense = () => {
         if (parts.length > 2) return;
         if (parts[1] && parts[1].length > 2) return;
         setAmount(cleaned);
+        if (errors.amount) setErrors((e) => ({ ...e, amount: undefined }));
     };
 
     const normalizeEntryType = (value: 'Expense' | 'Paid to Person') => {
@@ -76,28 +80,32 @@ const AddExpense = () => {
         const parsedAmount = Number(amount);
 
         if (!token) {
-            Alert.alert('Authentication error', 'Please login again.');
+            showSnackbar('Your session expired. Please log in again.', { variant: 'error' });
             return;
         }
 
+        const nextErrors: { amount?: string; category?: string; person?: string } = {};
         if (!amount || Number.isNaN(parsedAmount) || parsedAmount <= 0) {
-            Alert.alert('Invalid amount', 'Please enter a valid expense amount.');
-            return;
+            nextErrors.amount = 'Enter a valid amount greater than 0.';
         }
 
         if (entryType === 'Expense') {
             const finalCategory = activeCategory === 'Other' ? customCategory.trim() : activeCategory;
-
             if (!finalCategory) {
-                Alert.alert('Missing category', 'Please enter a category.');
-                return;
+                nextErrors.category = 'Please enter a category.';
             }
         }
 
         if (entryType === 'Paid to Person' && !paidToPersonName.trim()) {
-            Alert.alert('Missing name', 'Please enter the person name.');
+            nextErrors.person = 'Please enter the person name.';
+        }
+
+        if (Object.keys(nextErrors).length > 0) {
+            setErrors(nextErrors);
+            showSnackbar('Please fix the highlighted fields.', { variant: 'error' });
             return;
         }
+        setErrors({});
 
         try {
             setSubmitting(true);
@@ -149,10 +157,10 @@ const AddExpense = () => {
                 console.error('Failed to add created expense to store as fallback', err);
             }
 
-            Alert.alert('Success', 'Expense added successfully');
+            showSnackbar('Expense added', { variant: 'success' });
             navigation.goBack();
         } catch (error: any) {
-            Alert.alert('Failed to save expense', error?.message || 'Something went wrong');
+            showSnackbar(friendlyErrorMessage(error, 'Failed to save expense.'), { variant: 'error' });
         } finally {
             setSubmitting(false);
         }
@@ -208,6 +216,7 @@ const AddExpense = () => {
                         ]}
                     />
                 </View>
+                {errors.amount ? <Text style={[styles.fieldError, { color: theme.colors.error }]}>{errors.amount}</Text> : null}
 
                 <Text style={[styles.sectionTitle, { color: theme.colors.onSurface, fontSize: isWide ? 24 : 20 }]}>
                     Entry Type
@@ -292,13 +301,17 @@ const AddExpense = () => {
                             >
                                 <TextInput
                                     value={customCategory}
-                                    onChangeText={setCustomCategory}
+                                    onChangeText={(v) => {
+                                        setCustomCategory(v);
+                                        if (errors.category) setErrors((e) => ({ ...e, category: undefined }));
+                                    }}
                                     placeholder="Type your category"
                                     placeholderTextColor={theme.colors.onSurfaceVariant}
                                     style={[styles.inlineInput, { color: theme.colors.onSurface, fontSize: isWide ? 18 : 16 }]}
                                 />
                             </View>
                         ) : null}
+                        {errors.category ? <Text style={[styles.fieldError, { color: theme.colors.error }]}>{errors.category}</Text> : null}
                     </>
                 ) : null}
 
@@ -310,11 +323,15 @@ const AddExpense = () => {
                         </View>
                         <TextInput
                             value={paidToPersonName}
-                            onChangeText={setPaidToPersonName}
+                            onChangeText={(v) => {
+                                setPaidToPersonName(v);
+                                if (errors.person) setErrors((e) => ({ ...e, person: undefined }));
+                            }}
                             placeholder="Person name"
                             placeholderTextColor={theme.colors.onSurfaceVariant}
                             style={[styles.inlineInput, { color: theme.colors.onSurface, fontSize: isWide ? 18 : 16 }]}
                         />
+                        {errors.person ? <Text style={[styles.fieldError, { color: theme.colors.error }]}>{errors.person}</Text> : null}
                         <TextInput
                             value={paidToPersonFor}
                             onChangeText={setPaidToPersonFor}
@@ -386,6 +403,7 @@ const AddExpense = () => {
                             mode="date"
                             display={Platform.OS === 'ios' ? 'spinner' : 'default'}
                             onChange={onDateChange}
+                            minimumDate={new Date(new Date().getFullYear(), new Date().getMonth() - 6, new Date().getDate())}
                             maximumDate={new Date()}
                         />
                         {Platform.OS === 'ios' ? (
@@ -414,7 +432,7 @@ const AddExpense = () => {
                 <TouchableOpacity
                     activeOpacity={0.9}
                     style={[styles.receiptButton, { borderColor: theme.colors.primary }]}
-                    onPress={() => Alert.alert('Add receipt', 'Receipt upload will be connected next.')}
+                    onPress={() => showSnackbar('Receipt upload will be available soon.', { variant: 'info' })}
                 >
                     <Icon source="camera-outline" size={21} color={theme.colors.primary} />
                     <Text style={[styles.receiptText, { color: theme.colors.primary, fontSize: isWide ? 21 : 18 }]}>
@@ -447,6 +465,7 @@ export default AddExpense;
 
 const styles = StyleSheet.create({
     safeArea: { flex: 1 },
+    fieldError: { fontSize: 13, marginTop: -8, marginBottom: 12, marginLeft: 4 },
     contentContainer: {
         alignSelf: 'center',
         width: '100%',

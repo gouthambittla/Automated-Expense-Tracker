@@ -1,11 +1,14 @@
 import React, { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { Provider as PaperProvider } from 'react-native-paper';
-import { lightTheme } from "../theme/GlobalTheme";
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { lightTheme } from '../theme/GlobalTheme';
 import RootNavigator from './navigation/RootNavigator';
 import { AuthProvider } from '../context/AuthContext';
+import { SnackbarProvider } from '../context/SnackbarContext';
 import { runCatchUp } from '../sms/catchUp';
 import { syncPending } from '../sms/sync';
+import AppErrorBoundary from '../styleComponents/AppErrorBoundary';
 
 /** Picks up SMS that arrived while the app wasn't running, then syncs. Never throws. */
 const catchUpAndSync = async () => {
@@ -27,11 +30,16 @@ export default function App() {
     }, []);
 
     return (
-        <PaperProvider theme={lightTheme}>
-            <AuthProvider>
-                <RootNavigator />
-            </AuthProvider>
-        </PaperProvider>
+        <SafeAreaProvider>
+            <PaperProvider theme={lightTheme}>
+                <AppErrorBoundary>
+                    <SnackbarProvider>
+                        <AuthProvider>
+                            <RootNavigator />
+                        </AuthProvider>
+                    </SnackbarProvider>
+                </AppErrorBoundary>
+            </PaperProvider>
+        </SafeAreaProvider>
     );
 }
-

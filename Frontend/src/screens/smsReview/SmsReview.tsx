@@ -15,7 +15,10 @@ import {
 } from '@/src/sms/review';
 import PillSegment from '@/src/styleComponents/PillSegment';
 import CustomCard from '@/src/styleComponents/CustomCard';
+import ErrorStateView from '@/src/styleComponents/ErrorStateView';
+import { useSnackbar } from '@/src/context/SnackbarContext';
 import { categoryColorsFor } from '@/src/theme/categoryColors';
+import { friendlyErrorMessage } from '@/src/utils/errorMessage';
 
 const CATEGORIES = ['Food', 'Transport', 'Shopping', 'Bills', 'Entertainment', 'Other'];
 
@@ -36,8 +39,9 @@ const toForm = (item: CapturedItem): ReviewForm => ({
 });
 
 /** One captured SMS: the original text, why it needs review, and an editable draft. */
-function ReviewItem({ item, onDone }: { item: CapturedItem; onDone: (ref: string, message: string) => void }) {
+function ReviewItem({ item, onDone }: { item: CapturedItem; onDone: (ref: string, message: string, variant?: 'info' | 'success' | 'error') => void }) {
     const theme = useTheme();
+    const { showSnackbar } = useSnackbar();
     const [form, setForm] = useState<ReviewForm>(() => toForm(item));
     const [errors, setErrors] = useState<Partial<Record<keyof ReviewForm, string>>>({});
     const [busy, setBusy] = useState(false);
@@ -55,7 +59,9 @@ function ReviewItem({ item, onDone }: { item: CapturedItem; onDone: (ref: string
         setBusy(true);
         try {
             const sync = await saveReviewedItem(item.ref, res.value);
-            onDone(item.ref, sync?.synced ? 'Saved' : 'Saved on this phone, will upload when online');
+            onDone(item.ref, sync?.synced ? 'Saved' : 'Saved on this phone, will upload when online', 'success');
+        } catch (err) {
+            showSnackbar(friendlyErrorMessage(err, 'Could not save reviewed SMS.'), { variant: 'error' });
         } finally {
             setBusy(false);
         }
@@ -65,7 +71,9 @@ function ReviewItem({ item, onDone }: { item: CapturedItem; onDone: (ref: string
         setBusy(true);
         try {
             await dismissItem(item.ref);
-            onDone(item.ref, 'Dismissed');
+            onDone(item.ref, 'Dismissed', 'info');
+        } catch (err) {
+            showSnackbar(friendlyErrorMessage(err, 'Could not dismiss SMS.'), { variant: 'error' });
         } finally {
             setBusy(false);
         }
@@ -189,26 +197,27 @@ function ReviewItem({ item, onDone }: { item: CapturedItem; onDone: (ref: string
 export default function SmsReview() {
     const theme = useTheme();
     const navigation = useNavigation();
+    const { showSnackbar } = useSnackbar();
     const [items, setItems] = useState<CapturedItem[] | null>(null);
-    const [toast, setToast] = useState<string | null>(null);
+    const [loadError, setLoadError] = useState<string | null>(null);
 
     const load = useCallback(() => {
         listNeedsReview()
-            .then(setItems)
-            .catch(() => setItems([]));
+            .then((data) => {
+                setLoadError(null);
+                setItems(data);
+            })
+            .catch((err) => {
+                setItems([]);
+                setLoadError(friendlyErrorMessage(err, 'Could not load SMS review queue.'));
+            });
     }, []);
 
     useEffect(load, [load]);
 
-    useEffect(() => {
-        if (!toast) return;
-        const t = setTimeout(() => setToast(null), 2500);
-        return () => clearTimeout(t);
-    }, [toast]);
-
-    const onDone = (ref: string, message: string) => {
+    const onDone = (ref: string, message: string, variant: 'info' | 'success' | 'error' = 'info') => {
         setItems((list) => (list ?? []).filter((i) => i.ref !== ref));
-        setToast(message);
+        showSnackbar(message, { variant });
     };
 
     return (
@@ -220,6 +229,15 @@ export default function SmsReview() {
 
             {items === null ? (
                 <ActivityIndicator style={styles.center} size="large" color={theme.colors.primary} />
+            ) : loadError ? (
+                <View style={styles.center}>
+                    <ErrorStateView
+                        title="Couldn't load review queue"
+                        message={loadError}
+                        icon="alert-circle-outline"
+                        onRetry={load}
+                    />
+                </View>
             ) : items.length === 0 ? (
                 <View style={styles.center}>
                     <Icon source="check-circle-outline" size={48} color={theme.colors.primary} />
@@ -236,12 +254,6 @@ export default function SmsReview() {
                     contentContainerStyle={styles.list}
                     keyboardShouldPersistTaps="handled"
                 />
-            )}
-
-            {toast && (
-                <View style={[styles.toast, { backgroundColor: theme.colors.inverseSurface }]} accessibilityLiveRegion="polite">
-                    <Text style={{ color: theme.colors.inverseOnSurface }}>{toast}</Text>
-                </View>
             )}
         </SafeAreaView>
     );

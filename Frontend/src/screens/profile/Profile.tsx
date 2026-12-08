@@ -1,15 +1,18 @@
 import { useAuth } from '@/src/context/AuthContext';
+import { useSnackbar } from '@/src/context/SnackbarContext';
 import { CustomHeader } from '@/src/header/CustomHeader';
 import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { Avatar, Button, Text, TextInput, useTheme } from 'react-native-paper';
 import { useGetUser, useSetUser } from '@/src/store/useStore';
 import { getUserInfoRequest, updateUserBudgetRequest } from '@/src/services/authApi';
+import { friendlyErrorMessage } from '@/src/utils/errorMessage';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 
 const Profile = () => {
     const theme = useTheme();
-    const { user: authUser, logout } = useAuth();
+    const { user: authUser, token, logout } = useAuth();
+    const { showSnackbar } = useSnackbar();
     const storeUser = useGetUser();
 
     const getInitials = (str?: string | null) => {
@@ -22,24 +25,30 @@ const Profile = () => {
     const [monthlyThreshold, setMonthlyThreshold] = useState('');
     const [dailyThreshold, setDailyThreshold] = useState('');
     const [inputValue, setInputValue] = useState('');
+    const [inputError, setInputError] = useState<string | null>(null);
+    const [savingBudget, setSavingBudget] = useState(false);
     const [activeLimit, setActiveLimit] = useState<'monthly' | 'daily'>('monthly');
     const setStoreUser = useSetUser();
-    const token = (useAuth() as any).token;
 
     const handleSave = () => {
+        const trimmed = inputValue.trim();
+        const parsed = trimmed === '' ? null : Number(trimmed);
+        if (parsed !== null && (!Number.isFinite(parsed) || parsed < 0)) {
+            setInputError('Enter a valid non-negative amount.');
+            return;
+        }
+        setInputError(null);
+
         const payload: any = {};
-        const parsed = inputValue === '' ? null : Number(inputValue);
         if (activeLimit === 'monthly') payload.monthlyBudget = parsed;
         else payload.dailyBudget = parsed;
 
         if (!token) {
-            // fallback: update local only
-            if (activeLimit === 'monthly') setMonthlyThreshold(inputValue);
-            else setDailyThreshold(inputValue);
-            setModalVisible(false);
+            showSnackbar('Your session expired. Please log in again.', { variant: 'error' });
             return;
         }
 
+        setSavingBudget(true);
         updateUserBudgetRequest(token, payload)
             .then((res) => {
                 const user = res.user;
@@ -47,19 +56,20 @@ const Profile = () => {
                 setMonthlyThreshold(user.monthly_budget ? String(user.monthly_budget) : '');
                 setDailyThreshold(user.daily_budget ? String(user.daily_budget) : '');
                 setModalVisible(false);
+                showSnackbar(`${activeLimit === 'monthly' ? 'Monthly' : 'Daily'} budget updated`, { variant: 'success' });
             })
             .catch((err) => {
-                console.error('Failed to update budget', err);
-                // still update locally
-                if (activeLimit === 'monthly') setMonthlyThreshold(inputValue);
-                else setDailyThreshold(inputValue);
-                setModalVisible(false);
+                showSnackbar(friendlyErrorMessage(err, 'Could not update budget.'), { variant: 'error' });
+            })
+            .finally(() => {
+                setSavingBudget(false);
             });
     };
 
     const handleOpen = (limit: 'monthly' | 'daily') => {
         setActiveLimit(limit);
         setInputValue(limit === 'monthly' ? monthlyThreshold : dailyThreshold);
+        setInputError(null);
         setModalVisible(true);
     };
 
@@ -73,9 +83,9 @@ const Profile = () => {
                 setDailyThreshold(user?.daily_budget ? String(user.daily_budget) : '');
             })
             .catch((err) => {
-                console.error('Failed to fetch user info', err);
+                showSnackbar(friendlyErrorMessage(err, 'Could not load profile details.'), { variant: 'error' });
             });
-    }, [token, setStoreUser]);
+    }, [token, setStoreUser, showSnackbar]);
 
     const formattedMonthly = Number(monthlyThreshold).toLocaleString('en-IN');
     const formattedDaily = Number(dailyThreshold).toLocaleString('en-IN');
@@ -213,12 +223,21 @@ const Profile = () => {
                         <TextInput
                             label={activeLimit === 'monthly' ? 'Monthly Budget Amount' : 'Daily Budget Amount'}
                             value={inputValue}
-                            onChangeText={setInputValue}
+                            onChangeText={(v) => {
+                                setInputValue(v);
+                                if (inputError) setInputError(null);
+                            }}
                             keyboardType="numeric"
                             mode="outlined"
+                            error={Boolean(inputError)}
                             left={<TextInput.Affix text="₹" />}
                             style={styles.input}
                         />
+                        {inputError ? (
+                            <Text variant="bodySmall" style={{ color: theme.colors.error, marginTop: -6 }}>
+                                {inputError}
+                            </Text>
+                        ) : null}
 
                         <Text
                             variant="bodySmall"
@@ -230,10 +249,10 @@ const Profile = () => {
                         </Text>
 
                         <View style={styles.modalActions}>
-                            <Button mode="text" onPress={() => setModalVisible(false)}>
+                            <Button mode="text" onPress={() => setModalVisible(false)} disabled={savingBudget}>
                                 Cancel
                             </Button>
-                            <Button mode="contained" onPress={handleSave}>
+                            <Button mode="contained" onPress={handleSave} loading={savingBudget} disabled={savingBudget}>
                                 Save
                             </Button>
                         </View>
