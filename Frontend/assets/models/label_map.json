@@ -1,0 +1,30 @@
+{
+  "id2label": {
+    "0": "O",
+    "1": "B-AMOUNT",
+    "2": "I-AMOUNT",
+    "3": "B-CURRENCY",
+    "4": "B-MERCHANT",
+    "5": "I-MERCHANT",
+    "6": "B-DATE",
+    "7": "I-DATE",
+    "8": "B-PAYMENT_METHOD",
+    "9": "I-PAYMENT_METHOD",
+    "10": "B-TRANSACTION_TYPE",
+    "11": "B-ACCOUNT_REF"
+  },
+  "label2id": {
+    "O": 0,
+    "B-AMOUNT": 1,
+    "I-AMOUNT": 2,
+    "B-CURRENCY": 3,
+    "B-MERCHANT": 4,
+    "I-MERCHANT": 5,
+    "B-DATE": 6,
+    "I-DATE": 7,
+    "B-PAYMENT_METHOD": 8,
+    "I-PAYMENT_METHOD": 9,
+    "B-TRANSACTION_TYPE": 10,
+    "B-ACCOUNT_REF": 11
+  }
+}

@@ -3,6 +3,7 @@ import { hasReadSmsPermission, readInbox } from '../../../modules/sms-listener';
 import { smsFixtures } from '../__fixtures__/sms-fixtures';
 import { captureStore } from '../captureStore';
 import { importHistory, LAST_SCAN_KEY, resetSmsCapture, runCatchUp, SETUP_DONE_KEY } from '../catchUp';
+import { feedbackQueue } from '../feedback';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
     jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -88,5 +89,17 @@ describe('resetSmsCapture (logout)', () => {
         expect(await captureStore.getAll()).toEqual([]);
         expect(await AsyncStorage.getItem(LAST_SCAN_KEY)).toBeNull();
         expect(await AsyncStorage.getItem(SETUP_DONE_KEY)).toBeNull();
+    });
+
+    it('also empties the feedback queue', async () => {
+        await feedbackQueue.enqueue({
+            sourceRef: 'a', sender: null, sourceText: 'x', parserOutput: null, modelOutput: null,
+            finalValues: null, outcome: 'dismissed', parserVersion: null, modelVersion: null,
+        });
+        expect(await feedbackQueue.getAll()).toHaveLength(1);
+
+        await resetSmsCapture();
+
+        expect(await feedbackQueue.getAll()).toEqual([]);
     });
 });

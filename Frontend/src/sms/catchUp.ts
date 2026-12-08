@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { hasReadSmsPermission, readInbox, type InboxMessage } from '../../modules/sms-listener';
 import { clearCaptureStore } from './captureStore';
+import { clearFeedbackQueue } from './feedback';
 import { processSms } from './pipeline';
 
 /** Receipt time (ms) of the newest inbox SMS already scanned. Missing = setup not done. */
@@ -62,8 +63,9 @@ export const importHistory = (days: number): Promise<{ processed: number }> =>
         return scanSince(now - days * DAY_MS, now);
     });
 
-/** Logout: drop this user's captured SMS and scan state, so the next account starts clean. */
+/** Logout: drop this user's captured SMS, unsent feedback and scan state, so the next account starts clean. */
 export const resetSmsCapture = async (): Promise<void> => {
     await clearCaptureStore();
+    await clearFeedbackQueue();
     await AsyncStorage.multiRemove([LAST_SCAN_KEY, SETUP_DONE_KEY]);
 };

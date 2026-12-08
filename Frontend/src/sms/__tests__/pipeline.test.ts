@@ -35,6 +35,14 @@ describe('processSms', () => {
         expect(all[0].draft.sourceRef).toBe(all[0].ref);
     });
 
+    it('keeps a copy of the draft at capture time and no model output yet', async () => {
+        await processSms(upiDebit);
+        const [stored] = await captureStore.getAll();
+        expect(stored.modelOutput).toBeNull();
+        expect(stored.originalDraft).toEqual(stored.draft);
+        expect(stored.originalDraft).not.toBe(stored.draft);
+    });
+
     it('stores exactly one item when the same SMS is processed concurrently', async () => {
         const outcomes = await Promise.all([processSms(upiDebit), processSms(upiDebit)]);
         expect(outcomes.sort()).toEqual(['duplicate', 'review']);

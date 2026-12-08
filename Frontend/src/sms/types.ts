@@ -5,8 +5,9 @@ export type SmsMessage = {
     timestamp: number;
 };
 
-export type Bank = 'SBI' | 'ICICI';
-export type Instrument = 'account' | 'credit_card';
+export type Bank = 'SBI' | 'ICICI' | 'HDFC' | 'AXIS' | 'KOTAK' | 'PAYTM' | 'AMAZONPAY';
+/** 'wallet' = a prepaid balance (Paytm Wallet, Amazon Pay Balance). */
+export type Instrument = 'account' | 'credit_card' | 'wallet';
 export type Direction = 'debit' | 'credit';
 export type PaymentMethod = 'UPI' | 'CARD' | 'NEFT' | 'IMPS' | 'NETBANKING' | null;
 
@@ -16,10 +17,20 @@ export type ReviewReason =
     | 'missing_direction'
     | 'card_bill_payment'
     | 'self_transfer'
-    | 'reversal';
+    | 'reversal'
+    /** Rules and the on-device model read different amounts. */
+    | 'amount_mismatch'
+    /** DLT-style sender that isn't a known bank: always reviewed until its codes are added. */
+    | 'unknown_sender'
+    /** The model was consulted and isn't confident enough (< 0.85) to save on its own. */
+    | 'low_confidence';
+
+/** Which step produced the stored fields. 'merged' = rule fields, with the model filling gaps. */
+export type Extractor = 'rules' | 'model' | 'merged';
 
 export type ParsedTransaction = {
-    bank: Bank;
+    /** Null only for an unknown DLT sender (no bank family). */
+    bank: Bank | null;
     instrument: Instrument;
     amount: number | null;
     direction: Direction | null;
@@ -27,9 +38,10 @@ export type ParsedTransaction = {
     date: string;
     dateFromBody: boolean;
     counterparty: string | null;
-    /** Last 3–4 digits shown in the SMS (ICICI masks accounts to 3). */
+    /** Last 3–4 digits shown in the SMS (ICICI masks accounts to 3). Null when the SMS shows none in a known spot. */
     accountLast4: string | null;
     paymentMethod: PaymentMethod;
+    /** Rule pattern id, or 'model' when no rule matched and the model supplied the fields. */
     patternId: string;
     reviewReasons: ReviewReason[];
 };

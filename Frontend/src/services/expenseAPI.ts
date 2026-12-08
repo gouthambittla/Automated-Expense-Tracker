@@ -88,6 +88,49 @@ export const postCapturedExpenseRequest = async (
     return { status: response.status, data: await readJson(response) };
 };
 
+/** What the user ended with for a captured SMS (contract: hybrid on-device AI design, "Feedback contract"). */
+export type SmsFeedbackFinalValues = {
+    amount: number;
+    direction: 'debit' | 'credit';
+    counterparty: string | null;
+    /** ISO-8601 date, e.g. '2025-12-03'. */
+    date: string;
+    entryType: string;
+    category: string | null;
+};
+
+/** Outcomes the app sends. The backend writes edited_after_save / deleted_after_save itself. */
+export type SmsFeedbackOutcome = 'confirmed_unchanged' | 'edited_in_review' | 'dismissed';
+
+/** Body of POST /api/sms/feedback. finalValues is null only for 'dismissed'. */
+export type SmsFeedbackPayload = {
+    sourceRef: string;
+    sender: string | null;
+    sourceText: string;
+    parserOutput: Record<string, unknown> | null;
+    modelOutput: Record<string, unknown> | null;
+    finalValues: SmsFeedbackFinalValues | null;
+    outcome: SmsFeedbackOutcome;
+    parserVersion: string | null;
+    modelVersion: string | null;
+};
+
+/**
+ * POST one SMS feedback record. Like postCapturedExpenseRequest, returns the status
+ * (201 created, 200 duplicate, 400 invalid, 401, 429...) and throws only on a network error.
+ */
+export const postSmsFeedbackRequest = async (
+    token: string,
+    payload: SmsFeedbackPayload
+): Promise<{ status: number; data: any }> => {
+    const response = await fetch(`${API_BASE_URL}/api/sms/feedback`, {
+        method: 'POST',
+        headers: authHeaders(token),
+        body: JSON.stringify(payload),
+    });
+    return { status: response.status, data: await readJson(response) };
+};
+
 export const updateExpenseRequest = async (token: string, id: string, patch: Record<string, unknown>) => {
     const response = await fetch(`${API_BASE_URL}/api/expenses/${encodeURIComponent(id)}`, {
         method: 'PATCH',

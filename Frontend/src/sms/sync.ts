@@ -1,7 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { postCapturedExpenseRequest, type CreateExpensePayload } from '../services/expenseAPI';
+import { postCapturedExpenseRequest, postSmsFeedbackRequest, type CreateExpensePayload } from '../services/expenseAPI';
 import { reloadExpenses } from '../utils/reloadExpenses';
 import { captureStore } from './captureStore';
+import { feedbackQueue } from './feedback';
 
 export type SyncResult = { synced: number; failed: number; authFailed: boolean };
 
@@ -54,10 +55,55 @@ const runSync = async (): Promise<SyncResult> => {
             // The items are saved; the list refreshes on the next screen load.
         }
     }
+
+    if (!result.authFailed) await pushFeedback(token, result);
     return result;
 };
 
-/** Posts every pending_sync item. Only one sync runs at a time; a second call joins the first. */
+/**
+ * Sends queued feedback after the expenses, so the backend can link each record to its
+ * synced expense. 201/200 duplicate → done; 400 → dropped (it will never be accepted);
+ * 401 → kept, authFailed; network error or 429 → kept and the pass stops; anything
+ * else → kept for the next sync.
+ */
+const pushFeedback = async (token: string, result: SyncResult): Promise<void> => {
+    const records = await feedbackQueue.getAll();
+    if (records.length === 0) return;
+    const awaitingExpense = new Set(
+        (await captureStore.getAll()).filter((i) => i.status === 'pending_sync').map((i) => i.ref),
+    );
+
+    for (const record of records) {
+        if (awaitingExpense.has(record.sourceRef)) continue; // send once its expense is synced
+
+        let status: number;
+        let data: any;
+        try {
+            ({ status, data } = await postSmsFeedbackRequest(token, record));
+        } catch {
+            return; // offline: try again next time
+        }
+
+        if (status === 201 || status === 200) {
+            await feedbackQueue.remove(record);
+        } else if (status === 401) {
+            result.authFailed = true;
+            return;
+        } else if (status === 429) {
+            return; // rate limited (shared with /api/sms/*): wait for the next sync
+        } else if (status === 400) {
+            await feedbackQueue.remove(record);
+            // Validation messages only; never the record, which holds the SMS text.
+            const errors = Array.isArray(data?.errors) ? data.errors.filter((e: unknown) => typeof e === 'string') : [];
+            console.warn(`SMS feedback rejected (400, ${record.outcome}): ${errors.join('; ') || data?.message || 'invalid payload'}`);
+        }
+    }
+};
+
+/**
+ * Posts every pending_sync item, then the queued SMS feedback. Only one sync runs at a
+ * time; a second call joins the first.
+ */
 export const syncPending = (): Promise<SyncResult> => {
     if (!inFlight) {
         inFlight = runSync().finally(() => {

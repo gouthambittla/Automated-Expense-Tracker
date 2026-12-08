@@ -1,0 +1,58 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.smsmodel'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.smsmodel"
+  defaultConfig {
+    versionCode 1
+    versionName '0.1.0'
+    consumerProguardFiles 'consumer-rules.pro'
+  }
+}
+
+/*
+ * The model has ONE canonical copy: Frontend/assets/models/ (the JS feature code reads
+ * vocab.json / char_vocab.json / label_map.json from there too, so ids and weights can't
+ * drift apart). This task copies sms_student.onnx + version.txt into a generated assets
+ * folder at build time; the APK gets them as assets/sms_model/*. Nothing is duplicated in git.
+ */
+def modelDir = new File(projectDir, '../../../assets/models')
+
+abstract class CopySmsModelAssets extends DefaultTask {
+  @InputFiles
+  abstract ConfigurableFileCollection getModelFiles()
+
+  @OutputDirectory
+  abstract DirectoryProperty getOutputDir()
+
+  @TaskAction
+  void copyModel() {
+    def target = new File(outputDir.get().asFile, 'sms_model')
+    target.mkdirs()
+    modelFiles.files.each { src ->
+      if (!src.exists()) throw new GradleException("sms-model: missing ${src}")
+      java.nio.file.Files.copy(src.toPath(), new File(target, src.name).toPath(),
+        java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+    }
+  }
+}
+
+def copySmsModelAssets = tasks.register('copySmsModelAssets', CopySmsModelAssets) {
+  modelFiles.from(new File(modelDir, 'sms_student.onnx'), new File(modelDir, 'version.txt'))
+}
+
+androidComponents {
+  onVariants(selector().all()) { variant ->
+    variant.sources.assets?.addGeneratedSourceDirectory(copySmsModelAssets, { it.outputDir })
+  }
+}
+
+dependencies {
+  // Pinned on purpose (never latest.*): the TS parity check ran against ORT 1.24.3.
+  implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.24.3'
+}

@@ -1,5 +1,6 @@
 import { smsFixtures } from '../__fixtures__/sms-fixtures';
 import { parseTransactionSms } from '../parser';
+import { PARSER_VERSION } from '../patterns';
 import { decide, toExpenseDraft } from '../toExpense';
 import type { ParsedTransaction, SmsMessage } from '../types';
 
@@ -43,6 +44,20 @@ describe('toExpenseDraft', () => {
             paidTo: null,
             paymentMethod: 'CARD',
             metadata: { patternId: 'icici_card_spend', bank: 'ICICI', instrument: 'credit_card', accountLast4: '9876' },
+        });
+    });
+
+    it('records the sender and extractor versions in metadata (read by the backend for after-save feedback)', () => {
+        const { msg, parsed } = fixture('SBI UPI debit');
+        expect(toExpenseDraft(parsed, msg, 'ref5').metadata).toEqual({
+            patternId: 'sbi_upi_debit',
+            bank: 'SBI',
+            instrument: 'account',
+            accountLast4: '1234',
+            sender: 'VM-SBIUPI',
+            parserVersion: PARSER_VERSION,
+            extractor: 'rules',
+            modelVersion: null,
         });
     });
 
