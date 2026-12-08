@@ -17,9 +17,10 @@ import { query } from "../config/db.js";
 import { extractFromSMS } from "../services/smsExtractorClient.js";
 import { normalizeExtraction } from "../services/expenseNormalizer.js";
 import { validateExtraction } from "../services/expenseExtractionValidator.js";
+import { isWithinRetentionWindow } from "../services/expenseRetention.js";
 
 const CONFIDENCE_THRESHOLD = 0.85;
-const MODEL_VERSION = "distilbert-sms-v1";
+const MODEL_VERSION = "distilbert-sms-v2";
 
 const INSERT_EXPENSE_SQL = `
   INSERT INTO expenses (
@@ -135,6 +136,12 @@ export const extractSMS = async (req, res, next) => {
     }
 
     // ── Step 5b: High confidence → auto-insert ────────────────────────────
+    if (!isWithinRetentionWindow(data.paymentDate)) {
+      return res.status(400).json({
+        message: "Only transactions from the last 6 months can be saved",
+      });
+    }
+
     const userId = req.user.id;
 
     const values = [
@@ -199,6 +206,12 @@ export const confirmSMSExtraction = async (req, res, next) => {
     // amount is required when user confirms
     if (data.amount === null || data.amount === undefined) {
       return res.status(400).json({ message: "amount is required" });
+    }
+
+    if (!isWithinRetentionWindow(data.paymentDate)) {
+      return res.status(400).json({
+        message: "Only transactions from the last 6 months can be saved",
+      });
     }
 
     const values = [

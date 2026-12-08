@@ -4,6 +4,12 @@ import {
   merchantKey,
   ruleCategoryFor,
 } from "../services/expenseUpdates.js";
+import { recordAfterSaveFeedback } from "../services/smsFeedback.js";
+import {
+  getRetentionCutoff,
+  isWithinRetentionWindow,
+  maybePruneExpiredData,
+} from "../services/expenseRetention.js";
 
 const validateCreateExpense = (body) => {
   const { entryType, amount, paymentDate, category, paidTo } = body;
@@ -70,6 +76,10 @@ export const createExpense = async (req, res, next) => {
 
     if (sourceRef !== null && (typeof sourceRef !== "string" || sourceRef.length > 64)) {
       return res.status(400).json({ message: "sourceRef must be a string of at most 64 characters" });
+    }
+
+    if (!isWithinRetentionWindow(paymentDate)) {
+      return res.status(400).json({ message: "Only transactions from the last 6 months can be saved" });
     }
 
     // A captured expense takes the category the user chose for this payee before.
@@ -161,15 +171,17 @@ export const createExpense = async (req, res, next) => {
 export const getExpenses = async (req, res, next) => {
   try {
     const userId = req.user.id;
+    await maybePruneExpiredData().catch(() => {});
+    const cutoff = getRetentionCutoff();
 
     const result = await query(
       `
       SELECT *
       FROM expenses
-      WHERE user_id = $1
+      WHERE user_id = $1 AND payment_date >= $2
       ORDER BY payment_date DESC, created_at DESC
       `,
-      [userId],
+      [userId, cutoff.toISOString()],
     );
 
     return res.status(200).json({
@@ -236,10 +248,27 @@ export const updateExpense = async (req, res, next) => {
   const update = buildExpenseUpdate(req.body);
   if (!update.ok) return res.status(400).json({ message: update.message });
 
+  const dateColIndex = update.columns.indexOf("payment_date");
+  if (dateColIndex !== -1 && !isWithinRetentionWindow(update.values[dateColIndex])) {
+    return res.status(400).json({ message: "Only transactions from the last 6 months can be saved" });
+  }
+
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
 
+    // Row before the edit, locked: an SMS-sourced row needs it for the feedback snapshot.
+    const before = await client.query(
+      `SELECT * FROM expenses WHERE id = $1 AND user_id = $2 FOR UPDATE`,
+      [id, userId],
+    );
+    if (before.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ message: "Expense not found" });
+    }
+    const prior = before.rows[0];
+
+    // Column names come from the buildExpenseUpdate whitelist; values are parameters.
     const sets = update.columns.map((col, i) => `${col} = $${i + 3}`);
     const result = await client.query(
       `UPDATE expenses SET ${sets.join(", ")}, updated_at = NOW()
@@ -268,6 +297,13 @@ export const updateExpense = async (req, res, next) => {
       pastMatches = (await findRecategorizable(client, userId, key, expense.category, expense.id)).length;
     }
 
+    await recordAfterSaveFeedback(client, {
+      userId,
+      outcome: "edited_after_save",
+      prior,
+      updated: expense,
+    });
+
     await client.query("COMMIT");
     return res.status(200).json({
       message: "Expense updated successfully",
@@ -283,23 +319,38 @@ export const updateExpense = async (req, res, next) => {
   }
 };
 
-/** DELETE /api/expenses/:id */
+/** DELETE /api/expenses/:id — an SMS-sourced row leaves a deleted_after_save feedback row. */
 export const deleteExpense = async (req, res, next) => {
-  try {
-    const userId = req.user.id;
-    const { id } = req.params;
-    if (!UUID_RE.test(id)) return res.status(404).json({ message: "Expense not found" });
+  const userId = req.user.id;
+  const { id } = req.params;
+  if (!UUID_RE.test(id)) return res.status(404).json({ message: "Expense not found" });
 
-    const result = await query(
-      `DELETE FROM expenses WHERE id = $1 AND user_id = $2 RETURNING id`,
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+    const result = await client.query(
+      `DELETE FROM expenses WHERE id = $1 AND user_id = $2 RETURNING *`,
       [id, userId],
     );
     if (result.rows.length === 0) {
+      await client.query("ROLLBACK");
       return res.status(404).json({ message: "Expense not found" });
     }
+
+    await recordAfterSaveFeedback(client, {
+      userId,
+      outcome: "deleted_after_save",
+      prior: result.rows[0],
+    });
+
+    await client.query("COMMIT");
     return res.status(200).json({ message: "Expense deleted successfully", id });
   } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
     next(error);
+  } finally {
+    client.release();
   }
 };
 

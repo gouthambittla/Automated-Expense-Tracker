@@ -5,6 +5,7 @@ import {
   extractSMS,
   confirmSMSExtraction,
 } from "../controllers/smsIngestion.controller.js";
+import { submitSmsFeedback } from "../controllers/smsFeedback.controller.js";
 
 const router = express.Router();
 
@@ -21,5 +22,8 @@ router.post("/extract", requireAuth, smsRateLimit, extractSMS);
 
 // POST /api/sms/confirm  — save a reviewed extraction as a verified expense
 router.post("/confirm", requireAuth, smsRateLimit, confirmSMSExtraction);
+
+// POST /api/sms/feedback — record how the user resolved a captured SMS (training data)
+router.post("/feedback", requireAuth, smsRateLimit, submitSmsFeedback);
 
 export default router;

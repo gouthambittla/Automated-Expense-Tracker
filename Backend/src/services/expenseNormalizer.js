@@ -233,7 +233,7 @@ export function normalizeExtraction(extracted, sourceText, metadata = {}) {
     aiConfidence: confidence,
     aiRawJson: rawEntities,
     metadata: {
-      modelVersion: metadata.modelVersion || "distilbert-sms-v1",
+      modelVersion: metadata.modelVersion || "distilbert-sms-v2",
       inferenceMs: extracted.inferenceMs,
       ...metadata,
     },
