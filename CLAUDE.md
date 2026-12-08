@@ -50,7 +50,7 @@ Request flow: app → Express API → PostgreSQL, plus Express → FastAPI infer
 - Do not log raw SMS text (`LOG_RAW_TEXT = False` in `AiModel/serve/api.py`).
 - `/api/sms/*` is rate limited (30/min). All routes except `/api/auth/*` and `/api/health` need `Authorization: Bearer <token>`.
 - Never commit `Backend/.env` or `Frontend/.env`. Both are gitignored.
-- `AiModel/model/` holds committed binaries (ONNX + `checkpoints/best/model.pt`). Only regenerate them on purpose, and don't edit them by hand.
+- `AiModel/model/` holds model binaries. Only regenerate them on purpose, and don't edit them by hand. `checkpoints/best/model.pt` and `sms_extractor.onnx.data` are over GitHub's 100 MB limit, so they are gitignored and shared outside git; a fresh clone needs them copied in before the inference server or retraining works.
 - The folder `Frontend/src/screens/transcations/` is misspelled. Leave the name as is unless asked to rename it, because imports depend on it.
 
 ## Verification

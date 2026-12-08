@@ -6,3 +6,7 @@ data/eval/real_feedback.jsonl
 # model/student/ (sms_student.onnx, vocab.json, char_vocab.json, label_map.json,
 # version.txt, parity_fixtures.json, checkpoint.pt) must stay tracked: the app bundles them.
 model/student/build/
+
+# Over GitHub's 100 MB file limit: kept out of git, shared separately.
+model/checkpoints/best/model.pt
+model/sms_extractor.onnx.data
