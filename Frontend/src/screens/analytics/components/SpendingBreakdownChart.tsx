@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import Svg, { Circle, G, Path } from 'react-native-svg'
 import { lightTheme, shadows } from '@/src/theme/GlobalTheme'
@@ -93,19 +93,16 @@ const SpendingBreakdownChart: React.FC<SpendingBreakdownChartProps> = ({ expense
         )
 
         const total = Object.values(grouped).reduce((sum, amount) => sum + amount, 0)
-        let currentAngle = -Math.PI / 2
+        const sorted = Object.entries(grouped).sort(([, leftAmount], [, rightAmount]) => rightAmount - leftAmount)
 
-        return Object.entries(grouped)
-            .sort(([, leftAmount], [, rightAmount]) => rightAmount - leftAmount)
-            .map(([category, amount]) => {
+        return sorted.reduce<{ items: CategoryBreakdown[]; angle: number }>(
+            (acc, [category, amount]) => {
                 const sweepAngle = total > 0 ? (amount / total) * Math.PI * 2 : 0
-                const adjustedStartAngle = currentAngle + SEGMENT_GAP_RADIANS / 2
-                const adjustedEndAngle = currentAngle + sweepAngle - SEGMENT_GAP_RADIANS / 2
-                const midAngle = currentAngle + sweepAngle / 2
+                const adjustedStartAngle = acc.angle + SEGMENT_GAP_RADIANS / 2
+                const adjustedEndAngle = acc.angle + sweepAngle - SEGMENT_GAP_RADIANS / 2
+                const midAngle = acc.angle + sweepAngle / 2
 
-                currentAngle += sweepAngle
-
-                return {
+                acc.items.push({
                     category,
                     amount,
                     percentage: total > 0 ? Number(((amount / total) * 100).toFixed(1)) : 0,
@@ -113,17 +110,16 @@ const SpendingBreakdownChart: React.FC<SpendingBreakdownChartProps> = ({ expense
                     startAngle: adjustedStartAngle,
                     endAngle: adjustedEndAngle,
                     midAngle,
-                }
-            })
+                })
+                acc.angle += sweepAngle
+                return acc
+            },
+            { items: [], angle: -Math.PI / 2 }
+        ).items
     }, [expenses])
 
-    useEffect(() => {
-        if (selectedIndex !== null && !categoryBreakdown[selectedIndex]) {
-            setSelectedIndex(null)
-        }
-    }, [categoryBreakdown, selectedIndex])
-
-    const selectedCategory = selectedIndex !== null ? categoryBreakdown[selectedIndex] : null
+    const activeIndex = selectedIndex !== null && categoryBreakdown[selectedIndex] ? selectedIndex : null
+    const selectedCategory = activeIndex !== null ? categoryBreakdown[activeIndex] : null
 
     if (categoryBreakdown.length === 0) {
         return (
@@ -163,9 +159,14 @@ const SpendingBreakdownChart: React.FC<SpendingBreakdownChartProps> = ({ expense
         <View style={styles.container}>
             <View style={styles.chartWrapper}>
                 <View style={[styles.chartFrame, { width: chartSize, height: chartHeight }]}>
-                    <Svg width={chartSize} height={chartHeight}>
+                    <Svg
+                        width={chartSize}
+                        height={chartHeight}
+                        viewBox={`0 0 ${chartSize} ${chartHeight}`}
+                        style={{ width: chartSize, height: chartHeight }}
+                    >
                         {categoryBreakdown.map((item, index) => {
-                            const isSelected = selectedIndex === index
+                            const isSelected = activeIndex === index
                             const translation = isSelected
                                 ? polarToCartesian(0, 0, POP_OUT_DISTANCE, item.midAngle)
                                 : { x: 0, y: 0 }
@@ -214,7 +215,7 @@ const SpendingBreakdownChart: React.FC<SpendingBreakdownChartProps> = ({ expense
                         accessibilityLabel={`${item.category} ₹${item.amount.toLocaleString('en-IN')}`}
                         style={[
                             styles.legendItem,
-                            selectedIndex === index ? styles.legendItemActive : null,
+                            activeIndex === index ? styles.legendItemActive : null,
                         ]}
                         onPress={() => handleTap(index)}
                         android_ripple={{ color: 'rgba(0, 0, 0, 0.1)' }}

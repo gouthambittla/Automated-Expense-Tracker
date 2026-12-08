@@ -59,6 +59,7 @@ describe('filterTransactions', () => {
 
     it('combines filters', () => {
         expect(ids({ range: 'Month', source: 'sms', query: 'uber' })).toEqual(['mon-transport-sms']);
+        expect(ids({ monthKey: '2025-11' })).toEqual(['lastmonth-shop-ai']);
     });
 });
 

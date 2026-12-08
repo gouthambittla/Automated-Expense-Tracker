@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, LayoutChangeEvent, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
-import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Stop, Text as SvgText } from 'react-native-svg';
 import dayjs from 'dayjs';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
 
@@ -16,6 +16,7 @@ type Transaction = {
 
 type Props = {
     transactions?: Transaction[];
+    monthKey?: string | null;
     height?: number;
     loading?: boolean;
     error?: string | null;
@@ -116,37 +117,71 @@ const buildMonotonePath = (points: { x: number; y: number }[]) => {
     return path;
 };
 
-const WeeklyTrendChart: React.FC<Props> = ({ transactions = [], height = CHART_HEIGHT, loading = false, error = null }) => {
+const WeeklyTrendChart: React.FC<Props> = ({ transactions = [], monthKey = null, height = CHART_HEIGHT, loading = false, error = null }) => {
     const theme = useTheme();
+    const { width: windowWidth } = useWindowDimensions();
     const [containerWidth, setContainerWidth] = useState(0);
     const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
 
     const today = dayjs().startOf('day');
-    const weekDays = Array.from({ length: 7 }, (_, index) => today.subtract(6 - index, 'day'));
-    const totals = weekDays.map((day) => {
-        const dayKey = day.format('YYYY-MM-DD');
+    const currentMonthKey = today.format('YYYY-MM');
+    const isPastMonth = Boolean(monthKey && monthKey !== currentMonthKey);
 
-        return transactions.reduce((sum, transaction) => {
+    let labels: string[];
+    let totals: number[];
+    let chartTitle = 'Weekly Spending Trend';
+    let emptyFooter = 'No spending recorded in the last 7 days';
+    let activeFooter = 'Your spending pattern over the last 7 days';
+
+    if (isPastMonth && monthKey) {
+        const monthStart = dayjs(`${monthKey}-01`, 'YYYY-MM-DD', true);
+        const daysInMonth = monthStart.isValid() ? monthStart.daysInMonth() : 30;
+        const weekCount = Math.ceil(daysInMonth / 7);
+        labels = Array.from({ length: weekCount }, (_, i) => `Wk ${i + 1}`);
+        totals = new Array(weekCount).fill(0);
+
+        for (const transaction of transactions) {
             const parsedDate = parseTransactionDate(transaction.date);
-            if (!parsedDate || parsedDate.format('YYYY-MM-DD') !== dayKey) {
-                return sum;
-            }
-
+            if (!parsedDate || parsedDate.format('YYYY-MM') !== monthKey) continue;
             const normalizedEntryType = String(transaction.entryType || '').toLowerCase();
-            if (normalizedEntryType.includes('income')) {
-                return sum;
-            }
+            if (normalizedEntryType.includes('income')) continue;
+            const bucket = Math.min(weekCount - 1, Math.floor((parsedDate.date() - 1) / 7));
+            totals[bucket] += Math.max(0, toAmount(transaction.amount));
+        }
 
-            return sum + Math.max(0, toAmount(transaction.amount));
-        }, 0);
-    });
+        const labelMonth = monthStart.isValid() ? monthStart.format('MMM YYYY') : monthKey;
+        const fullMonth = monthStart.isValid() ? monthStart.format('MMMM YYYY') : monthKey;
+        chartTitle = `Spending Trend (${labelMonth})`;
+        emptyFooter = `No spending recorded in ${fullMonth}`;
+        activeFooter = `Weekly spending pattern in ${fullMonth}`;
+    } else {
+        const weekDays = Array.from({ length: 7 }, (_, index) => today.subtract(6 - index, 'day'));
+        totals = weekDays.map((day) => {
+            const dayKey = day.format('YYYY-MM-DD');
 
-    const labels = weekDays.map((day) => day.format('ddd'));
+            return transactions.reduce((sum, transaction) => {
+                const parsedDate = parseTransactionDate(transaction.date);
+                if (!parsedDate || parsedDate.format('YYYY-MM-DD') !== dayKey) {
+                    return sum;
+                }
+
+                const normalizedEntryType = String(transaction.entryType || '').toLowerCase();
+                if (normalizedEntryType.includes('income')) {
+                    return sum;
+                }
+
+                return sum + Math.max(0, toAmount(transaction.amount));
+            }, 0);
+        });
+        labels = weekDays.map((day) => day.format('ddd'));
+    }
+
     const highestValue = Math.max(...totals, 0);
     const yStep = getNiceStep(highestValue);
     // ensure yAxisMax is a multiple of yStep and at least as large as highestValue
     const yAxisMax = Math.max(yStep * Y_AXIS_STEPS, Math.ceil(highestValue / yStep) * yStep);
-    const chartWidth = Math.max(containerWidth, 0);
+    const fallbackWidth = Math.max(200, Math.floor(windowWidth - 62));
+    const chartWidth = containerWidth > 0 ? containerWidth : fallbackWidth;
     const plotWidth = Math.max(0, chartWidth - CHART_PADDING.left - CHART_PADDING.right);
     const plotHeight = Math.max(1, height - CHART_PADDING.top - CHART_PADDING.bottom);
     const stepX = labels.length > 1 ? plotWidth / (labels.length - 1) : plotWidth;
@@ -171,7 +206,10 @@ const WeeklyTrendChart: React.FC<Props> = ({ transactions = [], height = CHART_H
     const selectedTooltipWidth = 120;
 
     const onChartLayout = (event: LayoutChangeEvent) => {
-        setContainerWidth(event.nativeEvent.layout.width);
+        const measured = Math.floor(event.nativeEvent.layout.width);
+        if (measured > 0 && measured !== containerWidth) {
+            setContainerWidth(measured);
+        }
     };
 
     const onPressCard = (pressX: number, pressY: number) => {
@@ -210,16 +248,14 @@ const WeeklyTrendChart: React.FC<Props> = ({ transactions = [], height = CHART_H
     };
 
     const hasTransactions = totals.some((value) => value > 0);
-    const footerText = hasTransactions
-        ? 'Your spending pattern over the last 7 days'
-        : 'No spending recorded in the last 7 days';
+    const footerText = hasTransactions ? activeFooter : emptyFooter;
 
     return (
         <Pressable
             onPress={(event) => onPressCard(event.nativeEvent.locationX, event.nativeEvent.locationY)}
             style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: '#EEF2F7' }]}
         >
-            <Text style={[styles.title, { color: theme.colors.onSurface }]}>Weekly Spending Trend</Text>
+            <Text style={[styles.title, { color: theme.colors.onSurface }]}>{chartTitle}</Text>
 
             {loading ? (
                 <View style={styles.stateContainer}>
@@ -234,11 +270,16 @@ const WeeklyTrendChart: React.FC<Props> = ({ transactions = [], height = CHART_H
                 <View style={styles.chartShell} onLayout={onChartLayout}>
                     {chartWidth > 0 ? (
                         <>
-                            <Svg width={chartWidth} height={height}>
+                            <Svg
+                                width={chartWidth}
+                                height={height}
+                                viewBox={`0 0 ${chartWidth} ${height}`}
+                                style={{ width: chartWidth, height }}
+                            >
                                 <Defs>
                                     <LinearGradient id="areaFill" x1="0" y1="0" x2="0" y2="1">
-                                        <Stop offset="0%" stopColor="#2E86DE" stopOpacity="0.62" />
-                                        <Stop offset="100%" stopColor="#2E86DE" stopOpacity="0.08" />
+                                        <Stop offset="0%" stopColor="#2E86DE" stopOpacity={0.62} />
+                                        <Stop offset="100%" stopColor="#2E86DE" stopOpacity={0.08} />
                                     </LinearGradient>
                                 </Defs>
 
@@ -246,7 +287,7 @@ const WeeklyTrendChart: React.FC<Props> = ({ transactions = [], height = CHART_H
                                     const y = CHART_PADDING.top + (plotHeight / Y_AXIS_STEPS) * index;
                                     const labelValue = yAxisMax - yStep * index;
                                     return (
-                                        <React.Fragment key={`row-${index}`}>
+                                        <G key={`row-${index}`}>
                                             <Line
                                                 x1={CHART_PADDING.left}
                                                 y1={y}
@@ -254,7 +295,7 @@ const WeeklyTrendChart: React.FC<Props> = ({ transactions = [], height = CHART_H
                                                 y2={y}
                                                 stroke="#E8EEF5"
                                                 strokeWidth={1}
-                                                strokeDasharray="3 4"
+                                                strokeDasharray={[3, 4]}
                                             />
                                             <SvgText
                                                 x={CHART_PADDING.left - 6}
@@ -265,7 +306,7 @@ const WeeklyTrendChart: React.FC<Props> = ({ transactions = [], height = CHART_H
                                             >
                                                 {new Intl.NumberFormat('en-IN').format(Math.max(0, labelValue))}
                                             </SvgText>
-                                        </React.Fragment>
+                                        </G>
                                     );
                                 })}
 
@@ -278,7 +319,7 @@ const WeeklyTrendChart: React.FC<Props> = ({ transactions = [], height = CHART_H
                                         y2={baselineY}
                                         stroke="#E8EEF5"
                                         strokeWidth={1}
-                                        strokeDasharray="3 4"
+                                        strokeDasharray={[3, 4]}
                                     />
                                 ))}
 
@@ -383,6 +424,7 @@ const styles = StyleSheet.create({
     },
     chartShell: {
         position: 'relative',
+        width: '100%',
         minHeight: CHART_HEIGHT,
     },
     tooltip: {

@@ -2,7 +2,6 @@ import Analytics from '@/src/screens/analytics/Analytics';
 import AddExpense from '@/src/screens/addExpense/AddExpense';
 import Home from '@/src/screens/home/Home';
 import Profile from '@/src/screens/profile/Profile';
-import Transcations from '@/src/screens/transcations/Transcations';
 import LoginScreen from '@/src/screens/login/LoginScreen';
 import SignupScreen from '@/src/screens/signup/SignupScreen';
 import { useAuth } from '@/src/context/AuthContext';
@@ -88,7 +87,6 @@ export default function RootNavigator() {
                             />
                             <Stack.Screen name='Home' component={Home} />
                             <Stack.Screen name='Analytics' component={Analytics} />
-                            <Stack.Screen name='Transcations' component={Transcations} />
                             <Stack.Screen name='Profile' component={Profile} />
                             <Stack.Screen name='SmsReview' component={SmsReview} />
                             <Stack.Screen

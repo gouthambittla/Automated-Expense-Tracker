@@ -9,6 +9,7 @@ export type SourceFilter = 'all' | 'manual' | 'sms';
 export type TransactionFilters = {
     query: string;
     range: DateRange;
+    monthKey?: string | null;
     category: string | null;
     source: SourceFilter;
     /** As typed in the inputs; empty or non-numeric means "no bound". */
@@ -19,6 +20,7 @@ export type TransactionFilters = {
 export const DEFAULT_FILTERS: TransactionFilters = {
     query: '',
     range: 'All',
+    monthKey: null,
     category: null,
     source: 'all',
     minAmount: '',
@@ -74,10 +76,20 @@ const matchesQuery = (tx: any, q: string) => {
         .some((v) => String(v ?? '').toLowerCase().includes(s));
 };
 
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+const inMonth = (tx: any, monthKey?: string | null) => {
+    if (!monthKey) return true;
+    const d = parseTxDate(tx.date);
+    if (!d) return false;
+    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}` === monthKey;
+};
+
 export const filterTransactions = <T>(list: T[], f: TransactionFilters, now: Date = new Date()): T[] => {
     const min = bound(f.minAmount);
     const max = bound(f.maxAmount);
     return list.filter((tx: any) => {
+        if (!inMonth(tx, f.monthKey)) return false;
         if (!matchesQuery(tx, f.query)) return false;
         if (!inRange(tx, f.range, now)) return false;
         if (f.category && tx.category !== f.category) return false;
