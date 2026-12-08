@@ -4,20 +4,32 @@ Used by the FastAPI server; can also be imported and tested directly.
 
 Responsibilities:
   1. Load ONNX model once at startup
-  2. Tokenize raw SMS text
+  2. Split the SMS into words exactly as training did (sms_tokens.word_spans)
   3. Run classification + NER in a single forward pass
-  4. Decode BIO tags into structured entity spans
-  5. Compute confidence score
+  4. Give each word the tag of its first sub-word, then rebuild entities as
+     slices of the original text (never joined WordPieces)
+  5. Compute a confidence that reflects the extracted fields
   6. Return normalized extraction result
 """
 
 import json
-import re
 import time
+from pathlib import Path
+
 import numpy as np
 import onnxruntime as ort
-from pathlib import Path
 from transformers import DistilBertTokenizerFast
+
+from sms_tokens import word_spans
+# build_result and the threshold live in extract_result so the student engine shares them;
+# they are re-exported here for api.py, evaluate_formats.py and existing tests.
+from extract_result import (  # noqa: F401
+    CONFIDENCE_THRESHOLD,
+    _CAP_NO_AMOUNT,
+    _CAP_NO_TRANSACTION_TYPE,
+    build_result,
+    softmax as _softmax,
+)
 
 MODEL_DIR = Path(__file__).parent.parent / "model"
 ONNX_MODEL = MODEL_DIR / "sms_extractor_int8.onnx"
@@ -25,7 +37,6 @@ ONNX_MODEL_FALLBACK = MODEL_DIR / "sms_extractor.onnx"
 LABEL_MAP = MODEL_DIR / "label_map.json"
 TOKENIZER_DIR = MODEL_DIR / "checkpoints" / "best"
 MAX_LEN = 128
-CONFIDENCE_THRESHOLD = 0.85
 
 
 class SMSInferenceEngine:
@@ -42,56 +53,7 @@ class SMSInferenceEngine:
         self.id2label = {int(k): v for k, v in maps["id2label"].items()}
 
         self.tokenizer = DistilBertTokenizerFast.from_pretrained(str(TOKENIZER_DIR))
-        self.session = ort.InferenceSession(
-            str(model_path),
-            providers=["CPUExecutionProvider"],
-        )
-
-    def _softmax(self, logits):
-        exp = np.exp(logits - np.max(logits, axis=-1, keepdims=True))
-        return exp / exp.sum(axis=-1, keepdims=True)
-
-    def _decode_bio(self, tokens, tag_ids):
-        """Convert BIO tag sequence to entity spans."""
-        entities = {}  # label → list of spans
-        current_label = None
-        current_tokens = []
-
-        for token, tag_id in zip(tokens, tag_ids):
-            tag = self.id2label.get(tag_id, "O")
-            if tag == "O":
-                if current_label:
-                    entities.setdefault(current_label, []).append(" ".join(current_tokens))
-                    current_label = None
-                    current_tokens = []
-            elif tag.startswith("B-"):
-                if current_label:
-                    entities.setdefault(current_label, []).append(" ".join(current_tokens))
-                current_label = tag[2:]
-                current_tokens = [token]
-            elif tag.startswith("I-") and current_label == tag[2:]:
-                current_tokens.append(token)
-            else:
-                if current_label:
-                    entities.setdefault(current_label, []).append(" ".join(current_tokens))
-                current_label = None
-                current_tokens = []
-
-        if current_label:
-            entities.setdefault(current_label, []).append(" ".join(current_tokens))
-
-        # Return first occurrence of each entity type
-        return {k: v[0] for k, v in entities.items() if v}
-
-    def _parse_amount(self, raw):
-        """Strip currency symbols and commas, return float or None."""
-        if not raw:
-            return None
-        cleaned = re.sub(r"[₹Rs.,\s]", "", raw)
-        try:
-            return float(cleaned)
-        except ValueError:
-            return None
+        self.session = ort.InferenceSession(str(model_path), providers=["CPUExecutionProvider"])
 
     def extract(self, text: str) -> dict:
         """
@@ -112,68 +74,41 @@ class SMSInferenceEngine:
           }
         """
         start = time.perf_counter()
-
+        spans = word_spans(text)
+        words = [w for w, _, _ in spans] or [""]
         encoding = self.tokenizer(
-            text,
+            words,
+            is_split_into_words=True,
             max_length=MAX_LEN,
             padding="max_length",
             truncation=True,
             return_tensors="np",
         )
-
         inputs = {
             "input_ids": encoding["input_ids"].astype(np.int64),
             "attention_mask": encoding["attention_mask"].astype(np.int64),
         }
-
         cls_logits, ner_logits = self.session.run(None, inputs)
+        cls_probs = _softmax(cls_logits)[0]
+        token_probs = _softmax(ner_logits[0])
 
-        # Classification
-        cls_probs = self._softmax(cls_logits)[0]
-        is_financial = bool(np.argmax(cls_probs) == 1)
-        cls_confidence = float(cls_probs[1]) if is_financial else float(cls_probs[0])
-
-        # NER — only useful if financial
-        entities = {}
-        ner_confidence = 1.0
-        if is_financial:
-            token_ids = encoding["input_ids"][0]
-            tokens = self.tokenizer.convert_ids_to_tokens(token_ids)
-            attention = encoding["attention_mask"][0]
-            tag_ids = np.argmax(ner_logits[0], axis=-1)
-            ner_probs = self._softmax(ner_logits[0])
-
-            # Collect per-token confidence for non-padding positions
-            active = [i for i, m in enumerate(attention) if m == 1]
-            active_probs = [float(np.max(ner_probs[i])) for i in active]
-            ner_confidence = float(np.mean(active_probs)) if active_probs else 0.0
-
-            active_tokens = [tokens[i] for i in active]
-            active_tags = [int(tag_ids[i]) for i in active]
-            entities = self._decode_bio(active_tokens, active_tags)
-
-        # Combined confidence
-        confidence = round(cls_confidence * 0.4 + ner_confidence * 0.6, 4) if is_financial else cls_confidence
+        # Each word takes the prediction of its first sub-word (as in training).
+        # Words cut off by MAX_LEN get "O".
+        word_probs = np.zeros((len(spans), token_probs.shape[-1]))
+        word_probs[:, 0] = 1.0
+        seen = set()
+        for tok_idx, wid in enumerate(encoding.word_ids(batch_index=0)):
+            if wid is not None and wid < len(spans) and wid not in seen:
+                seen.add(wid)
+                word_probs[wid] = token_probs[tok_idx]
 
         elapsed_ms = int((time.perf_counter() - start) * 1000)
-
-        return {
-            "isFinancial": is_financial,
-            "confidence": confidence,
-            "amount": self._parse_amount(entities.get("AMOUNT")),
-            "currency": entities.get("CURRENCY", "INR"),
-            "merchant": entities.get("MERCHANT"),
-            "date": entities.get("DATE"),
-            "paymentMethod": entities.get("PAYMENT_METHOD"),
-            "transactionType": entities.get("TRANSACTION_TYPE"),
-            "accountRef": entities.get("ACCOUNT_REF"),
-            "rawEntities": entities,
-            "inferenceMs": elapsed_ms,
-        }
+        return build_result(text, spans, cls_probs, word_probs, self.id2label, elapsed_ms)
 
 
 # Singleton — loaded once when module is imported
 _engine: SMSInferenceEngine | None = None
+
 
 def get_engine() -> SMSInferenceEngine:
     global _engine

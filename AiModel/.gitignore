@@ -1,0 +1,8 @@
+# Exported from the sms_feedback table: real user SMS, never commit.
+data/labeled/feedback.jsonl
+data/eval/real_feedback.jsonl
+
+# Student export intermediates (fp32/int8 candidates). The shipped files in
+# model/student/ (sms_student.onnx, vocab.json, char_vocab.json, label_map.json,
+# version.txt, parity_fixtures.json, checkpoint.pt) must stay tracked: the app bundles them.
+model/student/build/

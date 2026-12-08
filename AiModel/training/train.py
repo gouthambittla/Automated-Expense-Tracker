@@ -8,6 +8,7 @@ Usage:
 """
 
 import json
+import os
 import torch
 import numpy as np
 from pathlib import Path
@@ -26,13 +27,14 @@ from sklearn.metrics import classification_report as cls_report
 
 MODEL_NAME = "distilbert-base-uncased"
 MAX_LEN = 128
-# Reduced for faster debug iteration on CPU. Restore values for full training.
 BATCH_SIZE = 16
-EPOCHS = 1
+EPOCHS = 3
 LEARNING_RATE = 2e-5
 LAMBDA_CLS = 0.4      # weight for classification loss
 LAMBDA_NER = 0.6      # weight for NER loss
 SAVE_DIR = Path("model/checkpoints")
+FEEDBACK_FILE = Path("data/labeled/feedback.jsonl")   # written by data/export_feedback.py
+FEEDBACK_OVERSAMPLE = 5   # real corrections are scarce next to thousands of synthetic rows
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 NER_LABELS = [
@@ -54,6 +56,15 @@ NUM_NER_LABELS = len(NER_LABELS)
 def load_jsonl(path):
     with open(path, encoding="utf-8") as f:
         return [json.loads(line) for line in f]
+
+def with_feedback(train_data, feedback_path=FEEDBACK_FILE, times=FEEDBACK_OVERSAMPLE):
+    """Training rows plus user-feedback rows repeated `times` times, when the file exists."""
+    path = Path(feedback_path)
+    if not path.exists():
+        return list(train_data), 0
+    feedback = load_jsonl(path)
+    return list(train_data) + feedback * times, len(feedback)
+
 
 class SMSDataset(Dataset):
     def __init__(self, examples, tokenizer):
@@ -103,6 +114,19 @@ class SMSDataset(Dataset):
             "ner_labels": torch.tensor(aligned_labels, dtype=torch.long),
             "cls_label": torch.tensor(is_financial, dtype=torch.long),
         }
+
+def trim_collate(items):
+    """Stack a batch, then cut padding past the longest message in it.
+
+    Bank SMS average ~40 sub-word tokens against MAX_LEN=128, so this makes CPU
+    training ~3x faster. Inference still accepts up to MAX_LEN tokens.
+    """
+    batch = {k: torch.stack([it[k] for it in items]) for k in items[0]}
+    longest = int(batch["attention_mask"].sum(dim=1).max())
+    for k in ("input_ids", "attention_mask", "ner_labels"):
+        batch[k] = batch[k][:, :longest].contiguous()
+    return batch
+
 
 # ── Model ─────────────────────────────────────────────────────────────────────
 
@@ -158,10 +182,10 @@ class SMSExtractorModel(nn.Module):
 
 def train():
     print(f"Using device: {DEVICE}")
-    # Limit CPU threads to avoid overwhelming Windows machines during debugging
+    # Leave two cores free so the machine stays usable while training on CPU
     try:
         import torch
-        torch.set_num_threads(2)
+        torch.set_num_threads(max(1, (os.cpu_count() or 4) - 2))
     except Exception:
         pass
     SAVE_DIR.mkdir(parents=True, exist_ok=True)
@@ -170,13 +194,16 @@ def train():
 
     train_data = load_jsonl("data/labeled/train.jsonl")
     test_data = load_jsonl("data/labeled/test.jsonl")
+    train_data, n_feedback = with_feedback(train_data)
+    if n_feedback:
+        print(f"Mixed in {n_feedback} feedback rows x{FEEDBACK_OVERSAMPLE} from {FEEDBACK_FILE}")
     print(f"Train: {len(train_data)} | Test: {len(test_data)}")
 
     train_dataset = SMSDataset(train_data, tokenizer)
     test_dataset = SMSDataset(test_data, tokenizer)
 
-    train_loader = DataLoader(train_dataset, batch_size=BATCH_SIZE, shuffle=True)
-    test_loader = DataLoader(test_dataset, batch_size=BATCH_SIZE)
+    train_loader = DataLoader(train_dataset, batch_size=BATCH_SIZE, shuffle=True, collate_fn=trim_collate)
+    test_loader = DataLoader(test_dataset, batch_size=BATCH_SIZE, collate_fn=trim_collate)
 
     model = SMSExtractorModel(num_ner_labels=NUM_NER_LABELS).to(DEVICE)
 
