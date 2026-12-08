@@ -2,7 +2,7 @@
 
 ## Model Integration Standards
 
-1. Version the model and the label map. Record the version in `metadata.modelVersion` (currently `distilbert-sms-v1`).
+1. Version the model and the label map. Record the version in `metadata.modelVersion` (currently `distilbert-sms-v2`).
 2. Keep `model/label_map.json`, the trained checkpoint and the exported ONNX file in sync. Never ship an ONNX export from a different training run than the label map.
 3. Log request and response metadata (timing, confidence) without logging raw SMS text.
 4. Keep model access behind `smsExtractorClient.js`, the narrow adapter, so the model can be swapped.
