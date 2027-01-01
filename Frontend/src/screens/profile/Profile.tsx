@@ -49,7 +49,7 @@ const Profile = () => {
         }
 
         setSavingBudget(true);
-        updateUserBudgetRequest(token, payload)
+        updateUserBudgetRequest(payload)
             .then((res) => {
                 const user = res.user;
                 setStoreUser(user);
@@ -75,7 +75,7 @@ const Profile = () => {
 
     useEffect(() => {
         if (!token) return;
-        getUserInfoRequest(token)
+        getUserInfoRequest()
             .then((res) => {
                 const user = res.user;
                 setStoreUser(user);

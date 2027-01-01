@@ -1,16 +1,11 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, ReactNode, useContext, useEffect, useMemo, useState } from 'react';
-import { loginRequest, signupRequest } from '../services/authApi';
-import { resetSmsCapture } from '../sms/catchUp';
-
-type User = {
-    id?: number;
-    name?: string;
-    email: string;
-};
+import { endAccountSession, restoreAccount, startAccountSession, type User } from '../services/accountSession';
+import { loginRequest, signupRequest, type AuthResponse } from '../services/authApi';
+import { onSessionExpired } from '../services/session';
 
 type AuthContextType = {
     user: User | null;
+    /** Set while logged in. Requests use the saved session instead, because this one can be out of date. */
     token: string | null;
     loading: boolean;
     login: (email: string, password: string) => Promise<void>;
@@ -19,9 +14,6 @@ type AuthContextType = {
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
-
-const TOKEN_KEY = 'auth_token';
-const USER_KEY = 'auth_user';
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const [user, setUser] = useState<User | null>(null);
@@ -32,15 +24,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     useEffect(() => {
         const loadAuth = async () => {
             try {
-                const savedToken = await AsyncStorage.getItem(TOKEN_KEY);
-                const savedUser = await AsyncStorage.getItem(USER_KEY);
-
-                if (savedToken) {
-                    setToken(savedToken);
-                }
-
-                if (savedUser) {
-                    setUser(JSON.parse(savedUser));
+                const account = await restoreAccount();
+                if (account) {
+                    setToken(account.token);
+                    setUser(account.user);
                 }
             } catch (error) {
                 console.log('Failed to load auth data', error);
@@ -50,40 +37,34 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         };
 
         loadAuth();
+
+        // Back to the login screen. Unsynced SMS items stay for when this user logs in again.
+        return onSessionExpired(() => {
+            setToken(null);
+            setUser(null);
+        });
     }, []);
+
+    const startSession = async (data: AuthResponse, newUser: User) => {
+        await startAccountSession(data, newUser);
+        setToken(data.token);
+        setUser(newUser);
+    };
 
     const login = async (email: string, password: string) => {
         const data = await loginRequest({ email, password });
-
-        const loggedInUser = data.user || { email };
-
-        setToken(data.token);
-        setUser(loggedInUser);
-
-        await AsyncStorage.setItem(TOKEN_KEY, data.token);
-        await AsyncStorage.setItem(USER_KEY, JSON.stringify(loggedInUser));
+        await startSession(data, data.user || { email });
     };
 
     const signup = async (name: string, email: string, password: string) => {
         const data = await signupRequest({ name, email, password });
-
-        const signedUpUser = data.user || { name, email };
-
-        setToken(data.token);
-        setUser(signedUpUser);
-
-        await AsyncStorage.setItem(TOKEN_KEY, data.token);
-        await AsyncStorage.setItem(USER_KEY, JSON.stringify(signedUpUser));
+        await startSession(data, data.user || { name, email });
     };
 
     const logout = async () => {
         setToken(null);
         setUser(null);
-
-        await AsyncStorage.removeItem(TOKEN_KEY);
-        await AsyncStorage.removeItem(USER_KEY);
-        // Captured SMS belong to this account: never let the next login sync them.
-        await resetSmsCapture();
+        await endAccountSession();
     };
 
     const value = useMemo(

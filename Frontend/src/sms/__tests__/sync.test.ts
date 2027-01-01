@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { ExpenseSlice } from '../../store/slices/expenseSlice';
 import useStore from '../../store/useStore';
 import type { SmsFeedbackPayload } from '../../services/expenseAPI';
+import { clearSession, saveSession } from '../../services/session';
 import { captureStore, type CapturedItem } from '../captureStore';
 import { feedbackQueue } from '../feedback';
 import { syncPending } from '../sync';
@@ -57,7 +58,7 @@ const statusOf = async (ref: string) => (await captureStore.getAll()).find((i) =
 
 beforeEach(async () => {
     await AsyncStorage.clear();
-    await AsyncStorage.setItem('auth_token', 'tok');
+    await saveSession({ accessToken: 'tok', refreshToken: null });
     store().setExpenses([]);
 });
 
@@ -94,7 +95,7 @@ describe('syncPending', () => {
     });
 
     it('reports authFailed without a token and posts nothing', async () => {
-        await AsyncStorage.removeItem('auth_token');
+        await clearSession();
         const fetchMock = mockFetch(() => json(201, { expense: serverExpense }));
         await captureStore.addIfNew(item('a', 'pending_sync'));
 

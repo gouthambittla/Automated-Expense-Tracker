@@ -1,4 +1,5 @@
 import { API_BASE_URL } from '../config/api';
+import { authFetch } from './authFetch';
 
 type LoginPayload = {
     email: string;
@@ -13,6 +14,8 @@ type SignupPayload = {
 
 export type AuthResponse = {
     token: string;
+    /** Missing only when the backend is older than refresh tokens. */
+    refreshToken?: string;
     user?: {
         id: number;
         name: string;
@@ -70,26 +73,29 @@ export const signupRequest = async (payload: SignupPayload): Promise<AuthRespons
     return handleResponse(response);
 };
 
-export const getUserInfoRequest = async (token: string) => {
-    const response = await fetch(`${API_BASE_URL}/api/user`, {
-        method: 'GET',
+/** Ends this device's session on the server. */
+export const logoutRequest = async (refreshToken: string): Promise<void> => {
+    await fetch(`${API_BASE_URL}/api/auth/logout`, {
+        method: 'POST',
         headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
         },
+        body: JSON.stringify({ refreshToken }),
+    });
+};
+
+export const getUserInfoRequest = async () => {
+    const response = await authFetch(`/api/user`, {
+        method: 'GET',
     });
 
     const data = await handleResponse(response);
     return data;
 };
 
-export const updateUserBudgetRequest = async (token: string, payload: { monthlyBudget?: number | null; dailyBudget?: number | null }) => {
-    const response = await fetch(`${API_BASE_URL}/api/user/budget`, {
+export const updateUserBudgetRequest = async (payload: { monthlyBudget?: number | null; dailyBudget?: number | null }) => {
+    const response = await authFetch(`/api/user/budget`, {
         method: 'PATCH',
-        headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-        },
         body: JSON.stringify(payload),
     });
 

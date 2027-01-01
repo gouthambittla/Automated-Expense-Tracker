@@ -94,3 +94,16 @@ CREATE INDEX IF NOT EXISTS expenses_user_payment_date_idx
   ON expenses (user_id, payment_date DESC);
 CREATE INDEX IF NOT EXISTS expenses_payment_date_idx
   ON expenses (payment_date);
+
+-- ── Added for refresh tokens (safe to re-run) ───────────────────────────────
+-- Also shipped standalone as migrations/2027-01-01-refresh-tokens.sql.
+-- One row per logged-in device. Only the SHA-256 of the token is stored.
+CREATE TABLE IF NOT EXISTS refresh_tokens (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash CHAR(64) UNIQUE NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  last_used_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS refresh_tokens_user_idx ON refresh_tokens (user_id);

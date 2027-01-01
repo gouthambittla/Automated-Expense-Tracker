@@ -4,8 +4,8 @@ import useStore from '@/src/store/useStore';
 import { mapExpenseToStoreItem } from '@/src/utils/mapExpense';
 
 /** Reloads the expense list from the server into the store. Works outside React too. */
-export const reloadExpenses = async (token: string): Promise<void> => {
-    const data = await getExpensesRequest(token);
+export const reloadExpenses = async (): Promise<void> => {
+    const data = await getExpensesRequest();
     const state = useStore.getState() as ExpenseSlice;
     state.setExpenses((data.expenses || []).map((e: any, idx: number) => mapExpenseToStoreItem(e, idx)));
 };

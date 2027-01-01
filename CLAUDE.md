@@ -33,6 +33,7 @@ Request flow: app → Express API → PostgreSQL, plus Express → FastAPI infer
 
 - Backend wiring: `Backend/src/app.js` mounts `/api/auth`, `/api/expenses`, `/api/sms`, `/api/user`, `/api/health`. Each area has a `routes/*.routes.js` → `controllers/*` pair.
 - DB schema: `Backend/src/db/schema.sql`, applied by hand with `psql -d expense_tracker -f src/db/schema.sql`. There is no migration tool.
+- Login sessions: access token (JWT, `JWT_EXPIRES_IN`) plus a 90-day refresh token that restarts on each use (`Backend/src/services/refreshTokens.js`, `POST /api/auth/refresh`, `POST /api/auth/logout`). In the app, call logged-in endpoints through `authFetch` (`Frontend/src/services/authFetch.ts`), which renews the token on a 401. Only a 401 from `/refresh` ends the session, and unsynced SMS items are kept for the same account.
 - Env: `Backend/src/config/env.js` throws if `DATABASE_URL` or `JWT_SECRET` is missing. See `Backend/.env.example`.
 - SMS pipeline: `services/smsExtractorClient.js` (the only code that calls the inference server) → `expenseExtractionValidator.js` (Zod) → `expenseNormalizer.js` → `controllers/smsIngestion.controller.js`.
 - Inference: `AiModel/serve/inference.py` loads `model/sms_extractor_int8.onnx` if it exists, otherwise `sms_extractor.onnx`, plus the tokenizer from `model/checkpoints/best/`. `CONFIDENCE_THRESHOLD = 0.85`.

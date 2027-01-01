@@ -25,7 +25,7 @@ export function friendlyErrorMessage(
         return "Can't reach the server. Check your internet or Wi-Fi connection.";
     }
 
-    if (lower.includes('unauthorized') || lower.includes('invalid token') || lower.includes('jwt')) {
+    if (lower.includes('unauthorized') || lower.includes('invalid token') || lower.includes('invalid or expired token') || lower.includes('jwt')) {
         return 'Your session expired. Please log in again.';
     }
 

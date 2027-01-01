@@ -1,19 +1,16 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { postCapturedExpenseRequest, postSmsFeedbackRequest, type CreateExpensePayload } from '../services/expenseAPI';
+import { getSession } from '../services/session';
 import { reloadExpenses } from '../utils/reloadExpenses';
 import { captureStore } from './captureStore';
 import { feedbackQueue } from './feedback';
 
 export type SyncResult = { synced: number; failed: number; authFailed: boolean };
 
-const TOKEN_KEY = 'auth_token';
-
 let inFlight: Promise<SyncResult> | null = null;
 
 const runSync = async (): Promise<SyncResult> => {
     const result: SyncResult = { synced: 0, failed: 0, authFailed: false };
-    const token = await AsyncStorage.getItem(TOKEN_KEY);
-    if (!token) return { ...result, authFailed: true };
+    if (!(await getSession())) return { ...result, authFailed: true };
 
     const pending = (await captureStore.getAll()).filter((i) => i.status === 'pending_sync');
     for (const item of pending) {
@@ -26,7 +23,7 @@ const runSync = async (): Promise<SyncResult> => {
 
         let status: number;
         try {
-            ({ status } = await postCapturedExpenseRequest(token, item.draft as CreateExpensePayload & { sourceRef: string }));
+            ({ status } = await postCapturedExpenseRequest(item.draft as CreateExpensePayload & { sourceRef: string }));
         } catch {
             result.failed++; // offline: try again next time
             continue;
@@ -36,7 +33,7 @@ const runSync = async (): Promise<SyncResult> => {
             await captureStore.update(item.ref, { status: 'synced' });
             result.synced++;
         } else if (status === 401) {
-            // Token expired: keep everything pending until the user logs in again.
+            // Session over: keep everything pending until the user logs in again.
             result.authFailed = true;
             break;
         } else if (status >= 400 && status < 500) {
@@ -50,13 +47,13 @@ const runSync = async (): Promise<SyncResult> => {
 
     if (result.synced > 0) {
         try {
-            await reloadExpenses(token);
+            await reloadExpenses();
         } catch {
             // The items are saved; the list refreshes on the next screen load.
         }
     }
 
-    if (!result.authFailed) await pushFeedback(token, result);
+    if (!result.authFailed) await pushFeedback(result);
     return result;
 };
 
@@ -66,7 +63,7 @@ const runSync = async (): Promise<SyncResult> => {
  * 401 → kept, authFailed; network error or 429 → kept and the pass stops; anything
  * else → kept for the next sync.
  */
-const pushFeedback = async (token: string, result: SyncResult): Promise<void> => {
+const pushFeedback = async (result: SyncResult): Promise<void> => {
     const records = await feedbackQueue.getAll();
     if (records.length === 0) return;
     const awaitingExpense = new Set(
@@ -79,7 +76,7 @@ const pushFeedback = async (token: string, result: SyncResult): Promise<void> =>
         let status: number;
         let data: any;
         try {
-            ({ status, data } = await postSmsFeedbackRequest(token, record));
+            ({ status, data } = await postSmsFeedbackRequest(record));
         } catch {
             return; // offline: try again next time
         }

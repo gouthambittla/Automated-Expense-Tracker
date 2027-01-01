@@ -139,7 +139,7 @@ const AddExpense = () => {
                 },
             };
 
-            const created = await createExpenseRequest(token, payload);
+            const created = await createExpenseRequest(payload);
 
             if (created?.expense) {
                 addExpense(mapExpenseToStoreItem(created.expense));
@@ -147,7 +147,7 @@ const AddExpense = () => {
 
             // refresh full list from server and update store
             try {
-                const data = await getExpensesRequest(token);
+                const data = await getExpensesRequest();
                 const expenses = data.expenses || [];
 
                 const mapped = expenses.map((e: any, idx: number) => mapExpenseToStoreItem(e, idx));
