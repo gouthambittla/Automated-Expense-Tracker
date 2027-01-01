@@ -1,6 +1,11 @@
 import bcrypt from "bcrypt";
 import { query } from "../config/db.js";
 import { generateAccessToken } from "../utils/jwt.js";
+import {
+  issueRefreshToken,
+  revokeRefreshToken,
+  useRefreshToken,
+} from "../services/refreshTokens.js";
 
 export const register = async (req, res) => {
   try {
@@ -37,10 +42,12 @@ export const register = async (req, res) => {
       userId: user.id,
       email: user.email,
     });
+    const refreshToken = await issueRefreshToken(user.id);
 
     return res.status(201).json({
       message: "User registered successfully",
       token,
+      refreshToken,
       user,
     });
   } catch (error) {
@@ -88,10 +95,12 @@ export const login = async (req, res) => {
       userId: user.id,
       email: user.email,
     });
+    const refreshToken = await issueRefreshToken(user.id);
 
     return res.status(200).json({
       message: "Login successful",
       token,
+      refreshToken,
       user: {
         id: user.id,
         name: user.name,
@@ -103,5 +112,49 @@ export const login = async (req, res) => {
     return res.status(500).json({
       message: "Internal server error",
     });
+  }
+};
+
+const readRefreshToken = (req) => {
+  const token = req.body?.refreshToken;
+  return typeof token === "string" && token ? token : null;
+};
+
+/** 401 means the session is over and the user must log in again. */
+export const refresh = async (req, res) => {
+  try {
+    const refreshToken = readRefreshToken(req);
+    if (!refreshToken) {
+      return res.status(400).json({ message: "refreshToken is required" });
+    }
+
+    const user = await useRefreshToken(refreshToken);
+    if (!user) {
+      return res
+        .status(401)
+        .json({ message: "Invalid or expired refresh token" });
+    }
+
+    const token = generateAccessToken({ userId: user.id, email: user.email });
+    return res.status(200).json({ token });
+  } catch (error) {
+    console.error("Refresh error:", error);
+    return res.status(500).json({ message: "Internal server error" });
+  }
+};
+
+/** Needs no access token, so a device can log out after its access token expired. */
+export const logout = async (req, res) => {
+  try {
+    const refreshToken = readRefreshToken(req);
+    if (!refreshToken) {
+      return res.status(400).json({ message: "refreshToken is required" });
+    }
+
+    await revokeRefreshToken(refreshToken);
+    return res.status(200).json({ message: "Logged out" });
+  } catch (error) {
+    console.error("Logout error:", error);
+    return res.status(500).json({ message: "Internal server error" });
   }
 };

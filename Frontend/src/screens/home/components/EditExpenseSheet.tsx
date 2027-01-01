@@ -13,7 +13,6 @@ import {
     View,
 } from 'react-native';
 import { IconButton, useTheme } from 'react-native-paper';
-import { useAuth } from '@/src/context/AuthContext';
 import { useSnackbar } from '@/src/context/SnackbarContext';
 import { applyCategoryRuleRequest, deleteExpenseRequest, updateExpenseRequest } from '@/src/services/expenseAPI';
 import { useRemoveExpense, useUpdateExpenseItem } from '@/src/store/useStore';
@@ -54,7 +53,6 @@ export default function EditExpenseSheet({ expense, onClose, onPastUpdated }: Pr
 
 function SheetBody({ expense, onClose, onPastUpdated }: Props & { expense: any }) {
     const theme = useTheme();
-    const { token } = useAuth();
     const { showSnackbar } = useSnackbar();
     const updateItem = useUpdateExpenseItem();
     const removeItem = useRemoveExpense();
@@ -83,7 +81,7 @@ function SheetBody({ expense, onClose, onPastUpdated }: Props & { expense: any }
         }
         setBusy(true);
         try {
-            const data = await updateExpenseRequest(token!, String(expense.id), patch);
+            const data = await updateExpenseRequest(String(expense.id), patch);
             updateItem(mapExpenseToStoreItem(data.expense));
             onClose();
             if (data.rule && data.pastMatches > 0) {
@@ -95,7 +93,7 @@ function SheetBody({ expense, onClose, onPastUpdated }: Props & { expense: any }
                     actionLabel: 'Apply',
                     onAction: async () => {
                         try {
-                            await applyCategoryRuleRequest(token!, key, category);
+                            await applyCategoryRuleRequest(key, category);
                             onPastUpdated?.();
                             showSnackbar(`Updated ${count} past ${count === 1 ? 'expense' : 'expenses'}`, { variant: 'success' });
                         } catch (e: any) {
@@ -116,7 +114,7 @@ function SheetBody({ expense, onClose, onPastUpdated }: Props & { expense: any }
     const performDelete = async () => {
         setBusy(true);
         try {
-            await deleteExpenseRequest(token!, String(expense.id));
+            await deleteExpenseRequest(String(expense.id));
             removeItem(String(expense.id));
             onClose();
             showSnackbar('Transaction deleted', { variant: 'info' });

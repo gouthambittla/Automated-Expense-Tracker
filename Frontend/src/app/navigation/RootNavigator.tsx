@@ -28,13 +28,12 @@ export default function RootNavigator() {
     const setUser = useSetUser();
     // null = still checking whether the one-time SMS setup should show.
     const [needsSmsSetup, setNeedsSmsSetup] = useState<boolean | null>(null);
-    console.log(token)
 
     useEffect(() => {
         const loadUser = async () => {
             if (!token) return;
             try {
-                const data = await getUserInfoRequest(token);
+                const data = await getUserInfoRequest();
                 const u = data?.user || null;
                 setUser(u);
             } catch (err) {

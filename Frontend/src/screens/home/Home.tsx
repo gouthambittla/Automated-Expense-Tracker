@@ -90,7 +90,7 @@ const Home = () => {
 
     const loadTransactions = useCallback(async () => {
         if (!token) return;
-        const data = await getExpensesRequest(token);
+        const data = await getExpensesRequest();
         const expenses = data.expenses || [];
         const mapped = expenses.map((e: any, idx: number) => mapExpenseToStoreItem(e, idx));
         const byId = new Map<string, any>();
@@ -452,7 +452,7 @@ const Home = () => {
                 onClose={() => setEditing(null)}
                 onPastUpdated={() => {
                     if (token) {
-                        reloadExpenses(token).catch((err) => {
+                        reloadExpenses().catch((err) => {
                             showSnackbar(friendlyErrorMessage(err, 'Could not refresh updated transactions.'), { variant: 'error' });
                         });
                     }

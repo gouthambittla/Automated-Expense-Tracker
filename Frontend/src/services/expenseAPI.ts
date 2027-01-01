@@ -1,4 +1,4 @@
-import { API_BASE_URL } from '../config/api';
+import { authFetch } from './authFetch';
 
 export type CreateExpensePayload = {
     entryType: string;
@@ -20,15 +20,10 @@ export type CreateExpensePayload = {
     isUserVerified?: boolean;
 };
 export const createExpenseRequest = async (
-    token: string,
     payload: CreateExpensePayload
 ) => {
-    const response = await fetch(`${API_BASE_URL}/api/expenses`, {
+    const response = await authFetch(`/api/expenses`, {
         method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-        },
         body: JSON.stringify(payload),
     });
 
@@ -41,13 +36,9 @@ export const createExpenseRequest = async (
     return data;
 };
 
-export const getExpensesRequest = async (token: string) => {
-    const response = await fetch(`${API_BASE_URL}/api/expenses`, {
+export const getExpensesRequest = async () => {
+    const response = await authFetch(`/api/expenses`, {
         method: 'GET',
-        headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-        },
     });
 
     const data = await response.json();
@@ -58,11 +49,6 @@ export const getExpensesRequest = async (token: string) => {
 
     return data;
 };
-
-const authHeaders = (token: string) => ({
-    'Content-Type': 'application/json',
-    Authorization: `Bearer ${token}`,
-});
 
 const readJson = async (response: Response) => {
     try {
@@ -77,12 +63,10 @@ const readJson = async (response: Response) => {
  * error, so the caller can tell 401 from 400 from 5xx. Throws only on a network error.
  */
 export const postCapturedExpenseRequest = async (
-    token: string,
     payload: CreateExpensePayload & { sourceRef: string }
 ): Promise<{ status: number; data: any }> => {
-    const response = await fetch(`${API_BASE_URL}/api/expenses`, {
+    const response = await authFetch(`/api/expenses`, {
         method: 'POST',
-        headers: authHeaders(token),
         body: JSON.stringify(payload),
     });
     return { status: response.status, data: await readJson(response) };
@@ -120,21 +104,18 @@ export type SmsFeedbackPayload = {
  * (201 created, 200 duplicate, 400 invalid, 401, 429...) and throws only on a network error.
  */
 export const postSmsFeedbackRequest = async (
-    token: string,
     payload: SmsFeedbackPayload
 ): Promise<{ status: number; data: any }> => {
-    const response = await fetch(`${API_BASE_URL}/api/sms/feedback`, {
+    const response = await authFetch(`/api/sms/feedback`, {
         method: 'POST',
-        headers: authHeaders(token),
         body: JSON.stringify(payload),
     });
     return { status: response.status, data: await readJson(response) };
 };
 
-export const updateExpenseRequest = async (token: string, id: string, patch: Record<string, unknown>) => {
-    const response = await fetch(`${API_BASE_URL}/api/expenses/${encodeURIComponent(id)}`, {
+export const updateExpenseRequest = async (id: string, patch: Record<string, unknown>) => {
+    const response = await authFetch(`/api/expenses/${encodeURIComponent(id)}`, {
         method: 'PATCH',
-        headers: authHeaders(token),
         body: JSON.stringify(patch),
     });
     const data = await readJson(response);
@@ -144,10 +125,9 @@ export const updateExpenseRequest = async (token: string, id: string, patch: Rec
     return data;
 };
 
-export const deleteExpenseRequest = async (token: string, id: string): Promise<void> => {
-    const response = await fetch(`${API_BASE_URL}/api/expenses/${encodeURIComponent(id)}`, {
+export const deleteExpenseRequest = async (id: string): Promise<void> => {
+    const response = await authFetch(`/api/expenses/${encodeURIComponent(id)}`, {
         method: 'DELETE',
-        headers: authHeaders(token),
     });
     if (!response.ok) {
         const data = await readJson(response);
@@ -156,10 +136,9 @@ export const deleteExpenseRequest = async (token: string, id: string): Promise<v
 };
 
 /** Sets `category` on the user's past expenses from the payee `key` (after "remember category"). */
-export const applyCategoryRuleRequest = async (token: string, key: string, category: string): Promise<{ updated: number }> => {
-    const response = await fetch(`${API_BASE_URL}/api/expenses/category-rules/apply`, {
+export const applyCategoryRuleRequest = async (key: string, category: string): Promise<{ updated: number }> => {
+    const response = await authFetch(`/api/expenses/category-rules/apply`, {
         method: 'POST',
-        headers: authHeaders(token),
         body: JSON.stringify({ key, category }),
     });
     const data = await readJson(response);
